@@ -52,10 +52,10 @@
   .desc{white-space:pre-wrap;color:var(--muted);overflow-wrap:anywhere}
   .box{background:#fff;border-radius:32px;padding:24px}
   nav{position:fixed;z-index:2;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:flex-end;padding:12px 8px calc(16px + env(safe-area-inset-bottom));background:#fffffff2;border-radius:32px 32px 0 0;box-shadow:0 -4px 24px #1e3a8a1a}
-  nav button{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:#94a3b8;min-width:64px}
-  nav button b{display:block;font-size:22px;line-height:1.3}
+  nav button{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:#94a3b8;flex:1;min-width:0;padding:0;text-align:center}
+  nav button b{display:block;height:30px;font-size:22px;line-height:30px}
   nav .on{color:var(--navy)}
-  nav .sell b{width:56px;height:56px;margin:-34px auto 4px;border-radius:50%;background:var(--navy);color:#fff;font-size:30px;font-weight:400;line-height:54px}
+  nav .sell b{width:56px;height:56px;margin:-26px auto 4px;border-radius:50%;background:var(--navy);color:#fff;font-size:30px;font-weight:400;line-height:52px}
 </style>
 </head>
 <body>
@@ -116,6 +116,7 @@
   <button data-go="home"><b>⌂</b>Home</button>
   <button data-go="services"><b>✦</b>Services</button>
   <button data-go="sell" class="sell"><b>+</b>Sell</button>
+  <button data-go="search"><b>⌕</b>Search</button>
   <button data-go="profile"><b>☺</b>Profile</button>
 </nav>
 
@@ -337,7 +338,8 @@ options($("listingForm").category, [...CATS, "Services"], "Select category");
 
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => {
   const go = b.dataset.go;
-  if (go === "home" || go === "services") { type = go === "home" ? "products" : "services"; category = "All"; show("home"); draw(); }
+  if (go === "search") { show("home"); markNav("search"); $("search").focus(); }
+  else if (go === "home" || go === "services") { type = go === "home" ? "products" : "services"; category = "All"; show("home"); draw(); }
   else if (go === "sell") openSell();
   else if (user) show("profile");
   else openAuth(false);
