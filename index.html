@@ -203,8 +203,8 @@ $("search").oninput = draw;
 $("authForm").onsubmit = async e => {
   e.preventDefault();
   const f = e.target;
-  // Supabase wants an email, so one is made from the username. No mail is sent.
-  const login = { email: f.username.value.toLowerCase() + "@users.noreply.github.com", password: f.password.value };
+  // Supabase wants an email, so one is made from the username and the site address.
+  const login = { email: f.username.value.toLowerCase() + "@" + location.hostname, password: f.password.value };
   check(e.submitter.value === "signup" ? await db.auth.signUp(login) : await db.auth.signInWithPassword(login));
   f.reset();
   f.hidden = true;
