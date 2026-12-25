@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Campus Market</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root{--navy:#001e40;--blue:#036;--bg:#f8f9fa;--field:#e7e8e9;--soft:#f3f4f5;--text:#191c1d;--muted:#43474f;--green:#6bfe9c;--dgreen:#00743a}
   *{box-sizing:border-box}
@@ -153,8 +153,10 @@
   <button data-go="profile"><b>☺</b>Profile</button>
 </nav>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<p id="loading" style="position:fixed;left:16px;right:16px;top:45%;text-align:center">Loading Campus Market… If this stays here, check your connection or try mobile data.</p>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="document.getElementById('loading').textContent = 'Campus Market could not load. Please try another network and refresh.'"></script>
 <script>
+document.getElementById("loading").remove();
 const db = supabase.createClient(
   "https://frjipclllzoklzwggmmv.supabase.co",
   "sb_publishable_r3u8pM8ZmFfm0i6rDmhX7w_WTV1uRQP"
