@@ -46,6 +46,7 @@
   .line{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border-radius:24px;padding:16px 20px;margin-top:12px;overflow-wrap:anywhere}
   .stock{font-size:13px;font-weight:700;color:var(--dgreen);margin:0 0 12px}
   .stock.out{color:#b3261e}
+  .who.tap{cursor:pointer;width:max-content;max-width:100%}
   .tag{display:inline-block;padding:2px 8px;border-radius:16px;background:#d5e3ff;color:var(--blue);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-right:8px}
   .small{font-size:12px;color:var(--muted)}
   .who{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
@@ -82,6 +83,8 @@
   </section>
 
   <section id="detail" class="page narrow" hidden></section>
+
+  <section id="seller" class="page" hidden></section>
 
   <section id="auth" class="page narrow" hidden>
     <form id="authForm">
@@ -219,10 +222,11 @@ async function refresh() {
   draw();
 }
 
-function rating(sellerId) {
-  const r = reviews.filter(x => x.seller_id === sellerId);
-  return r.length ? "★ " + (r.reduce((s, x) => s + x.rating, 0) / r.length).toFixed(1) + " (" + r.length + ")" : "No reviews yet";
+function stars(list) {
+  return list.length ? "★ " + (list.reduce((s, x) => s + x.rating, 0) / list.length).toFixed(1) + " (" + list.length + ")" : "No reviews yet";
 }
+const rating = sellerId => stars(reviews.filter(x => x.seller_id === sellerId));
+const itemReviews = id => reviews.filter(x => x.listing_id === id);
 const avatar = name => el("span", "avatar", name[0]);
 
 const isService = item => item.category === "Services";
@@ -261,7 +265,8 @@ function card(item) {
     title,
     item.description ? el("p", "blurb", item.description) : null,
     stockLine(item),
-    el("div", "who", avatar(item.profiles.username), item.profiles.username, el("span", "small", rating(item.seller_id))));
+    el("div", "who tap", avatar(item.profiles.username), item.profiles.username, el("span", "small", stars(itemReviews(item.id)))));
+  info.lastChild.onclick = () => openSeller(item.seller_id, item.profiles);
   if (user && user.id === item.seller_id) {
     info.append(ownButtons(item));
   }
@@ -351,7 +356,7 @@ async function undoSale(sale) {
 
 function openItem(item) {
   const box = $("detail");
-  const theirs = reviews.filter(r => r.seller_id === item.seller_id);
+  const theirs = itemReviews(item.id);
   const own = user && user.id === item.seller_id;
   box.replaceChildren(el("div", "row", button("← Back", () => show("home"))));
   if (item.photo_url) {
@@ -366,9 +371,12 @@ function openItem(item) {
     el("div", "big", item.price + " ZMW"),
     stockLine(item) || "",
     el("div", "seller", avatar(item.profiles.username),
-      el("div", "", el("strong", "", item.profiles.username), el("div", "small", (item.profiles.university || "") + " · " + rating(item.seller_id)))),
+      el("div", "", el("strong", "", item.profiles.username), el("div", "small", (item.profiles.university || "") + " · " + rating(item.seller_id)), el("strong", "small", "View seller profile →"))),
     el("h2", "", "Description"),
     el("p", "desc", item.description || "No description."));
+  const sellerBox = box.querySelector(".seller");
+  sellerBox.style.cursor = "pointer";
+  sellerBox.onclick = () => openSeller(item.seller_id, item.profiles);
 
   if (!own && !soldOut(item) && item.profiles.whatsapp) {
     const a = el("a", "cta", "Chat Seller on WhatsApp");
@@ -379,16 +387,37 @@ function openItem(item) {
   }
   if (own) box.append(ownButtons(item));
   else box.append(el("div", "row",
-    button("Review seller", () => user ? review(item) : openAuth(false)),
+    button("Review this item", () => user ? review(item) : openAuth(false)),
     button("Report listing", () => user ? report({ listing_id: item.id }) : openAuth(false))));
 
-  if (theirs.length) box.append(el("h2", "row", "Seller reviews"));
-  for (const r of theirs) {
-    const p = el("p", "box", "★".repeat(r.rating) + " " + r.reviewer.username + ": " + (r.comment || ""));
-    if (user && user.id !== r.reviewer_id) p.append(" ", button("Report", () => report({ review_id: r.id })));
-    box.append(p);
-  }
+  box.append(el("h2", "head", "Reviews of this item"), ...theirs.map(r => reviewBox(r)));
+  if (!theirs.length) box.append(el("p", "small", "No reviews for this item yet."));
   show("detail");
+}
+
+function reviewBox(r, title) {
+  const p = el("p", "box", title ? el("div", "small", title) : null, "★".repeat(r.rating) + " " + r.reviewer.username + ": " + (r.comment || ""));
+  if (user && user.id !== r.reviewer_id) p.append(" ", button("Report", () => report({ review_id: r.id })));
+  return p;
+}
+
+function openSeller(id, person) {
+  const theirItems = items.filter(i => i.seller_id === id);
+  const theirReviews = reviews.filter(r => r.seller_id === id);
+  const box = $("seller");
+  box.replaceChildren(
+    el("div", "row", button("← Back", () => show("home"))),
+    el("div", "seller", avatar(person.username), el("div", "", el("h2", "", person.username),
+      el("div", "small", (person.university || "") + " · " + rating(id)))),
+    el("h2", "head", "Listings"),
+    el("div", "grid", ...theirItems.map(card)),
+    el("h2", "head", "All reviews"),
+    ...theirReviews.map(r => {
+      const item = items.find(i => i.id === r.listing_id);
+      return reviewBox(r, item ? item.title : "Item no longer listed");
+    }));
+  if (!theirReviews.length) box.append(el("p", "small", "No reviews yet."));
+  show("seller");
 }
 
 function openAuth(create) {
@@ -439,7 +468,7 @@ async function review(item) {
   const stars = Number(prompt("Stars, 1 to 5"));
   if (![1, 2, 3, 4, 5].includes(stars)) return;
   const comment = prompt("Short comment") || "";
-  check(await db.from("reviews").upsert({ seller_id: item.seller_id, reviewer_id: user.id, rating: stars, comment }, { onConflict: "seller_id,reviewer_id" }));
+  check(await db.from("reviews").upsert({ listing_id: item.id, seller_id: item.seller_id, reviewer_id: user.id, rating: stars, comment }, { onConflict: "listing_id,reviewer_id" }));
   await refresh();
   openItem(item);
 }
