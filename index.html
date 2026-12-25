@@ -38,6 +38,12 @@
   .info{padding:24px}
   .info h3{font-size:20px;margin:12px 0;cursor:pointer;color:var(--text);overflow-wrap:anywhere}
   .blurb{margin:0 0 12px;font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .stats div{background:#fff;border-radius:24px;padding:16px 8px;text-align:center;font-size:12px;color:var(--muted)}
+  .stats b{display:block;font-size:22px;color:var(--navy);overflow-wrap:anywhere}
+  summary{cursor:pointer;font-weight:700;color:var(--navy)}
+  .head{margin-top:32px}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border-radius:24px;padding:16px 20px;margin-top:12px;overflow-wrap:anywhere}
   .tag{display:inline-block;padding:2px 8px;border-radius:16px;background:#d5e3ff;color:var(--blue);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-right:8px}
   .small{font-size:12px;color:var(--muted)}
   .who{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
@@ -100,15 +106,24 @@
   </section>
 
   <section id="profile" class="page" hidden>
-    <form id="profileForm" class="narrow box">
-      <h2 id="hello">My Profile</h2>
-      <label>Institution <select name="university" required></select></label>
-      <label>WhatsApp number <input name="whatsapp" inputmode="tel" placeholder="260971234567" required></label>
-      <p class="small">Everyone can see your WhatsApp number.</p>
-      <button class="cta">Save details</button>
-    </form>
-    <h2 style="margin-top:32px">My Listings</h2>
+    <div id="meBox" class="seller"></div>
+    <div id="stats" class="stats"></div>
+    <p class="small">Sales figures come from what you mark as sold. They're private to you.</p>
+    <details id="editDetails" class="box narrow">
+      <summary>Edit my details</summary>
+      <form id="profileForm">
+        <label>Institution <select name="university" required></select></label>
+        <label>WhatsApp number <input name="whatsapp" inputmode="tel" placeholder="260971234567" required></label>
+        <p class="small">Everyone can see your WhatsApp number.</p>
+        <button class="cta">Save details</button>
+      </form>
+    </details>
+    <h2 class="head">My Listings</h2>
     <div id="mine" class="grid"></div>
+    <h2 class="head">My Sales</h2>
+    <div id="sales"></div>
+    <h2 class="head">My Purchases</h2>
+    <div id="bought"></div>
   </section>
 </main>
 
@@ -127,9 +142,14 @@ const db = supabase.createClient(
   "sb_publishable_r3u8pM8ZmFfm0i6rDmhX7w_WTV1uRQP"
 );
 const $ = id => document.getElementById(id);
-const UNIS = ["University of Zambia", "Copperbelt University", "Lusaka Apex Medical University", "University of Lusaka", "Mulungushi University", "Other"];
+const UNIS = {
+  "Lusaka Province": ["University of Zambia", "University of Lusaka", "Levy Mwanawasa Medical University", "Lusaka Apex Medical University", "Cavendish University", "Chreso University", "Eden University", "ZCAS University", "Texila American University", "Information and Communications University", "Zambian Open University", "Chalimbana University", "Rockview University", "Gideon Robert University"],
+  "Copperbelt Province": ["Copperbelt University", "Mukuba University", "Northrise University", "Copperstone University", "Zambia Catholic University"],
+  "Central Province": ["Mulungushi University", "Kwame Nkrumah University"],
+  "Southern Province": ["Rusangu University"]
+};
 const CATS = ["Food", "Fashion", "Electronics", "Books", "Dorm Gear", "Other"];
-let user = null, profile = null, items = [], reviews = [], editing = null;
+let user = null, profile = null, items = [], reviews = [], sales = [], editing = null;
 let type = "products", category = "All", signup = true;
 
 // Text is always added as text, never as HTML, so nobody can inject code
@@ -152,6 +172,18 @@ function check(result) {
 function options(select, list, first) {
   select.replaceChildren(new Option(first, ""), ...list.map(v => new Option(v, v)));
 }
+function uniOptions(select) {
+  options(select, [], "Select your University");
+  for (const [province, names] of Object.entries(UNIS)) {
+    const group = el("optgroup", "", ...names.map(n => new Option(n, n)));
+    group.label = province;
+    select.append(group);
+  }
+  select.add(new Option("Other (type it in)", "Other"));
+  select.onchange = () => {
+    if (select.value === "Other") pick(select, (prompt("Name of your university or college") || "").trim().slice(0, 80));
+  };
+}
 function pick(select, value) {
   if (value && ![...select.options].some(o => o.value === value)) select.add(new Option(value, value));
   select.value = value || "";
@@ -173,12 +205,12 @@ async function refresh() {
   if (user) {
     profile = check(await db.from("profiles").select().eq("id", user.id).maybeSingle());
     if (!profile) profile = check(await db.from("profiles").insert({ id: user.id, username: user.email.split("@")[0] }).select().single());
-    $("hello").textContent = profile.username;
     pick($("profileForm").university, profile.university);
     $("profileForm").whatsapp.value = profile.whatsapp || "";
   }
   items = check(await db.from("listings").select("*, profiles(username, university, whatsapp)").order("created_at", { ascending: false }));
   reviews = check(await db.from("reviews").select("*, reviewer:profiles!reviews_reviewer_id_fkey(username)"));
+  sales = user ? check(await db.from("sales").select("*, seller:profiles!sales_seller_id_fkey(username), buyer:profiles!sales_buyer_id_fkey(username)").order("created_at", { ascending: false })) : [];
   $("loginBtn").hidden = !!user;
   $("logoutBtn").hidden = !user;
   draw();
@@ -214,7 +246,7 @@ function card(item) {
     item.description ? el("p", "blurb", item.description) : null,
     el("div", "who", avatar(item.profiles.username), item.profiles.username, el("span", "small", rating(item.seller_id))));
   if (user && user.id === item.seller_id) {
-    info.append(el("div", "row", button("Edit", () => startEdit(item)), button("Delete", () => remove(item))));
+    info.append(el("div", "row", button("Mark as sold", () => markSold(item)), button("Edit", () => startEdit(item)), button("Delete", () => remove(item))));
   }
   return el("div", "card", pic, info);
 }
@@ -227,16 +259,60 @@ function draw() {
     button(c, () => { category = c; draw(); }, c === category ? "on" : "")));
 
   const q = $("search").value.toLowerCase();
-  const shown = items.filter(i =>
+  const shown = items.filter(i => !i.sold &&
     (i.category === "Services") === (type === "services") &&
     (category === "All" || (i.category || "Other") === category) &&
     [i.title, i.description, i.profiles.university].join(" ").toLowerCase().includes(q));
   $("listings").replaceChildren(...shown.map(card));
   if (!shown.length) $("listings").append(el("p", "small", "No listings yet."));
 
-  const mine = items.filter(i => user && i.seller_id === user.id);
+  const mine = items.filter(i => user && i.seller_id === user.id && !i.sold);
   $("mine").replaceChildren(...mine.map(card));
-  if (!mine.length) $("mine").append(el("p", "small", "You haven't listed anything yet."));
+  if (!mine.length) $("mine").append(el("p", "small", "Nothing listed right now."));
+  if (profile) dashboard(mine.length);
+}
+
+function dashboard(active) {
+  const sold = sales.filter(s => s.seller_id === user.id);
+  const bought = sales.filter(s => s.buyer_id === user.id);
+  const earned = sold.reduce((sum, s) => sum + Number(s.amount), 0);
+  $("meBox").replaceChildren(avatar(profile.username), el("div", "", el("h2", "", profile.username),
+    el("div", "small", (profile.university || "Add your institution") + " · " + rating(user.id))));
+  $("stats").replaceChildren(...[[active, "Active listings"], [sold.length, "Sales"], ["K" + earned.toLocaleString(), "Earned"]]
+    .map(([value, label]) => el("div", "", el("b", "", String(value)), label)));
+  const line = (sale, who, action) => el("div", "line",
+    el("div", "", el("strong", "", sale.title), el("div", "small", who + " · " + new Date(sale.created_at).toLocaleDateString("en-GB"))),
+    el("div", "", el("strong", "", "K" + sale.amount), action));
+  $("sales").replaceChildren(...sold.map(s => line(s, s.buyer ? "Sold to " + s.buyer.username : "Buyer not recorded", el("div", "", button("Undo", () => undoSale(s))))));
+  if (!sold.length) $("sales").append(el("p", "small", "No sales yet. Press \"Mark as sold\" on a listing."));
+  $("bought").replaceChildren(...bought.map(s => line(s, "From " + s.seller.username, null)));
+  if (!bought.length) $("bought").append(el("p", "small", "No purchases yet. They appear when a seller records your username."));
+}
+
+async function markSold(item) {
+  const amount = prompt("Sold for how much (ZMW)?", item.price);
+  if (amount === null) return;
+  if (amount.trim() === "" || !(Number(amount) >= 0)) return alert("Enter a number, like 500.");
+  const name = prompt("Buyer's Campus Market username (optional)");
+  if (name === null) return;
+  let buyer_id = null;
+  if (name.trim()) {
+    const found = check(await db.from("profiles").select("id").eq("username", name.trim().toLowerCase()).maybeSingle());
+    if (!found) return alert("No user with that name. Check the spelling, or leave it empty.");
+    if (found.id === user.id) return alert("You can't be your own buyer.");
+    buyer_id = found.id;
+  }
+  check(await db.from("sales").insert({ listing_id: item.id, buyer_id, title: item.title, amount: Number(amount) }));
+  // A service can be sold again, so only products leave the market
+  if (item.category !== "Services") check(await db.from("listings").update({ sold: true }).eq("id", item.id));
+  await refresh();
+  show("profile");
+}
+async function undoSale(sale) {
+  if (!confirm("Remove this sale?")) return;
+  check(await db.from("sales").delete().eq("id", sale.id));
+  if (sale.listing_id) check(await db.from("listings").update({ sold: false }).eq("id", sale.listing_id));
+  await refresh();
 }
 
 function openItem(item) {
@@ -266,7 +342,7 @@ function openItem(item) {
     a.rel = "noopener";
     box.append(a);
   }
-  if (own) box.append(el("div", "row", button("Edit", () => startEdit(item)), button("Delete", () => remove(item))));
+  if (own) box.append(el("div", "row", button("Mark as sold", () => markSold(item)), button("Edit", () => startEdit(item)), button("Delete", () => remove(item))));
   else box.append(el("div", "row",
     button("Review seller", () => user ? review(item) : openAuth(false)),
     button("Report listing", () => user ? report({ listing_id: item.id }) : openAuth(false))));
@@ -293,7 +369,7 @@ function openAuth(create) {
 
 function openSell() {
   if (!user) return openAuth(true);
-  if (!profile.whatsapp) { show("profile"); alert("Add your institution and WhatsApp number first."); return; }
+  if (!profile.whatsapp) { $("editDetails").open = true; show("profile"); alert("Add your institution and WhatsApp number first."); return; }
   editing = null;
   $("listingForm").reset();
   $("sellTitle").textContent = "Basic Details";
@@ -332,8 +408,8 @@ async function report(target) {
   alert("Thanks, report sent.");
 }
 
-options($("authForm").university, UNIS, "Select your University");
-options($("profileForm").university, UNIS, "Select your University");
+uniOptions($("authForm").university);
+uniOptions($("profileForm").university);
 options($("listingForm").category, [...CATS, "Services"], "Select category");
 
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => {
