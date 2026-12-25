@@ -171,6 +171,7 @@ const UNIS = {
 const SERVICES = { "Tutoring": "📚", "Hair & Beauty": "💇", "Laundry": "🧺", "Printing": "🖨️", "Tech Repair": "🔧", "Photography": "📷", "Food & Catering": "🍲", "Design & Writing": "🎨", "Other": "✨" };
 const CATS = ["Food", "Fashion", "Electronics", "Books", "Dorm Gear", "Other"];
 let user = null, profile = null, items = [], reviews = [], sales = [], editing = null;
+let loaded = false, offline = false;
 let type = "products", category = "All", signup = true;
 
 // Text is always added as text, never as HTML, so nobody can inject code
@@ -229,8 +230,13 @@ async function refresh() {
     pick($("profileForm").university, profile.university);
     $("profileForm").whatsapp.value = profile.whatsapp || "";
   }
-  items = check(await db.from("listings").select("*, profiles(username, university, whatsapp)").order("created_at", { ascending: false }));
-  reviews = check(await db.from("reviews").select("*, reviewer:profiles!reviews_reviewer_id_fkey(username)"));
+  const found = await db.from("listings").select("*, profiles(username, university, whatsapp)").order("created_at", { ascending: false });
+  const said = await db.from("reviews").select("*, reviewer:profiles!reviews_reviewer_id_fkey(username)");
+  offline = !!(found.error || said.error);
+  if (offline) return draw();
+  items = found.data;
+  reviews = said.data;
+  loaded = true;
   sales = user ? check(await db.from("sales").select("*, seller:profiles!sales_seller_id_fkey(username), buyer:profiles!sales_buyer_id_fkey(username)").order("created_at", { ascending: false })) : [];
   $("loginBtn").hidden = !!user;
   $("logoutBtn").hidden = !user;
@@ -311,7 +317,10 @@ function draw() {
     [i.title, i.description, i.profiles.university, i.service_type].join(" ").toLowerCase().includes(q));
   shown.sort((a, b) => soldOut(a) - soldOut(b));
   $("listings").replaceChildren(...shown.map(card));
-  if (!shown.length) $("listings").append(el("p", "small", type === "services" ? "No services here yet. Tap Sell and choose Services to offer yours." : "No listings yet."));
+  if (!loaded) $("listings").replaceChildren(el("div", "",
+    el("p", "small", offline ? "Can't reach Campus Market's server. Try mobile data or another Wi-Fi, then tap Try again." : "Loading listings…"),
+    offline ? button("Try again", () => { offline = false; draw(); refresh(); }) : ""));
+  else if (!shown.length) $("listings").append(el("p", "small", type === "services" ? "No services here yet. Tap Sell and choose Services to offer yours." : "No listings yet."));
 
   const mine = items.filter(i => user && i.seller_id === user.id);
   $("mine").replaceChildren(...mine.map(card));
@@ -593,6 +602,7 @@ $("listingForm").onsubmit = async e => {
 };
 
 show("home");
+draw();
 refresh();
 </script>
 </body>
