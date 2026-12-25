@@ -2,61 +2,121 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Campus Market</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
 <style>
+  :root{--navy:#001e40;--blue:#036;--bg:#f8f9fa;--field:#e7e8e9;--soft:#f3f4f5;--text:#191c1d;--muted:#43474f;--green:#6bfe9c;--dgreen:#00743a}
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,sans-serif;background:#f4f5f7;color:#1c1e21}
-  header,main{max-width:900px;margin:auto;padding:16px}
-  header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  h1{margin:0;flex:1;font-size:1.4rem}
-  input,textarea,select,button{font:inherit;padding:10px;border:1px solid #ccd;border-radius:8px}
-  input,textarea,select{width:100%;margin-bottom:8px;background:#fff}
-  button{background:#14532d;color:#fff;border:0;cursor:pointer}
-  button.plain{background:#e4e6eb;color:#1c1e21}
-  .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-  .grid img{width:100%;height:180px;object-fit:cover;border-radius:8px}
-  .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .wa{background:#25d366;color:#000;padding:10px;border-radius:8px;text-decoration:none}
+  body{margin:0;font:16px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--text)}
+  h1,h2,h3,.brand{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;color:var(--navy);margin:0;line-height:1.25}
   [hidden]{display:none!important}
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{border:0;cursor:pointer;background:none}
+  header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;height:72px;padding:0 24px;background:#ffffffee}
+  .brand{font-size:24px;font-weight:800;letter-spacing:-1px}
+  main{max-width:1100px;margin:auto;padding:24px 24px 130px}
+  .narrow{max-width:448px;margin:auto}
+  input,select,textarea{width:100%;border:0;background:var(--field);border-radius:32px;padding:16px 24px}
+  label{display:block;font-size:12px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:20px 0 0}
+  label>*{display:block;margin-top:8px;font-size:16px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text)}
+  .cta{display:block;width:100%;margin-top:28px;padding:18px;border-radius:99px;background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;font-weight:700;text-align:center;text-decoration:none;box-shadow:0 12px 20px -6px #001e4040}
+  .link{color:var(--navy);font-weight:700;padding:0}
+  .toggle{display:flex;width:max-content;margin:24px auto;padding:6px;background:var(--soft);border-radius:99px}
+  .toggle button{padding:10px 32px;border-radius:99px;font-size:14px;font-weight:600;color:var(--muted)}
+  .toggle .on{background:var(--blue);color:#fff}
+  .chips{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
+  .chips button{flex:none;padding:10px 24px;border-radius:99px;background:#fff;font-size:14px;font-weight:500}
+  .chips .on{background:var(--navy);color:#fff;font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:32px;margin-top:24px}
+  .card{background:#fff;border-radius:32px;overflow:hidden;box-shadow:0 20px 40px -16px #1e3a8a1f}
+  .pic{position:relative;height:256px;background:var(--field);display:grid;place-items:center;color:#737780;cursor:pointer}
+  .pic img{width:100%;height:100%;object-fit:cover}
+  .badge{position:absolute;top:16px;left:16px;padding:4px 12px;border-radius:99px;background:#e1e3e4e6;color:var(--text);font-size:12px;font-weight:700;letter-spacing:.6px}
+  .badge.same{background:#6bfe9ce6;color:var(--dgreen)}
+  .price{position:absolute;right:16px;bottom:16px;padding:6px 16px;border-radius:99px;background:#001e40cc;color:#fff;font-weight:700}
+  .info{padding:24px}
+  .info h3{font-size:20px;margin:12px 0;cursor:pointer;color:var(--text);overflow-wrap:anywhere}
+  .tag{display:inline-block;padding:2px 8px;border-radius:16px;background:#d5e3ff;color:var(--blue);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-right:8px}
+  .small{font-size:12px;color:var(--muted)}
+  .who{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
+  .avatar{flex:none;width:32px;height:32px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;text-transform:uppercase;font-weight:700}
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px}
+  .pill{padding:8px 18px;border-radius:99px;background:var(--field);font-size:14px;font-weight:600;color:var(--navy)}
+  #detail img.hero{width:100%;max-height:450px;object-fit:cover;border-radius:40px;display:block}
+  #detail h1{font-size:36px;margin:8px 0;overflow-wrap:anywhere}
+  .big{font-size:30px;font-weight:700;color:var(--blue)}
+  .seller{display:flex;gap:16px;align-items:center;margin:24px 0;padding:24px;border-radius:32px;background:var(--soft)}
+  .seller .avatar{width:56px;height:56px;font-size:22px}
+  .desc{white-space:pre-wrap;color:var(--muted);overflow-wrap:anywhere}
+  .box{background:#fff;border-radius:32px;padding:24px}
+  nav{position:fixed;z-index:2;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:flex-end;padding:12px 8px calc(16px + env(safe-area-inset-bottom));background:#fffffff2;border-radius:32px 32px 0 0;box-shadow:0 -4px 24px #1e3a8a1a}
+  nav button{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:#94a3b8;min-width:64px}
+  nav button b{display:block;font-size:22px;line-height:1.3}
+  nav .on{color:var(--navy)}
+  nav .sell b{width:56px;height:56px;margin:-34px auto 4px;border-radius:50%;background:var(--navy);color:#fff;font-size:30px;font-weight:400;line-height:54px}
 </style>
 </head>
 <body>
 <header>
-  <h1>Campus Market</h1>
-  <span id="who"></span>
-  <button id="sellBtn" hidden>Sell something</button>
-  <button id="profileBtn" class="plain" hidden>My details</button>
-  <button id="loginBtn">Log in / Sign up</button>
-  <button id="logoutBtn" class="plain" hidden>Log out</button>
+  <span class="brand">Campus Market</span>
+  <button id="loginBtn" class="pill">Log in</button>
+  <button id="logoutBtn" class="pill" hidden>Log out</button>
 </header>
+
 <main>
-  <form id="authForm" class="card" hidden>
-    <input name="username" placeholder="Username (letters, numbers, _)" pattern="[A-Za-z0-9_]{3,20}" required>
-    <input name="password" type="password" placeholder="Password (at least 6 characters)" minlength="6" required>
-    <button name="mode" value="login">Log in</button>
-    <button name="mode" value="signup" class="plain">Create account</button>
-  </form>
+  <section id="home" class="page">
+    <input id="search" type="search" placeholder="Search for textbooks, food, services...">
+    <div id="toggle" class="toggle"></div>
+    <div id="chips" class="chips"></div>
+    <div id="listings" class="grid"></div>
+  </section>
 
-  <form id="profileForm" class="card" hidden>
-    <input name="university" placeholder="Your university" required>
-    <input name="whatsapp" placeholder="WhatsApp number, e.g. 260971234567" required>
-    <p>Everyone can see your WhatsApp number.</p>
-    <button>Save details</button>
-  </form>
+  <section id="detail" class="page narrow" hidden></section>
 
-  <form id="listingForm" class="card" hidden>
-    <input name="title" placeholder="What are you selling?" required>
-    <textarea name="description" placeholder="Description"></textarea>
-    <input name="price" type="number" min="0" step="0.01" placeholder="Price (K)" required>
-    <label>Photo <input name="photo" type="file" accept="image/*"></label>
-    <button>Post</button>
-  </form>
+  <section id="auth" class="page narrow" hidden>
+    <form id="authForm">
+      <h1 id="authTitle">Create Account</h1>
+      <p class="small">Zambia's Premier Student Exchange</p>
+      <label>Username <input name="username" pattern="[A-Za-z0-9_]{3,20}" placeholder="letters, numbers, _" required></label>
+      <label>Security password <input name="password" type="password" minlength="6" placeholder="at least 6 characters" required></label>
+      <label id="uniField">Institution <select name="university"></select></label>
+      <button class="cta" id="authGo">Join the Community →</button>
+      <p style="text-align:center"><span id="swapText">Already have an account?</span> <button type="button" id="swap" class="link">Log in</button></p>
+    </form>
+  </section>
 
-  <input id="search" placeholder="Search items or universities">
-  <div id="listings" class="grid"></div>
+  <section id="sell" class="page narrow" hidden>
+    <form id="listingForm">
+      <h1 id="sellTitle">Basic Details</h1>
+      <label>Photo <input name="photo" type="file" accept="image/*"></label>
+      <label>Listing title <input name="title" placeholder="What are you selling?" required></label>
+      <label>Category <select name="category" required></select></label>
+      <label>Price (ZMW) <input name="price" type="number" min="0" step="0.01" placeholder="0.00" required></label>
+      <label>Description <textarea name="description" rows="4" placeholder="Tell potential buyers more about the item..."></textarea></label>
+      <button class="cta">Post listing →</button>
+    </form>
+  </section>
+
+  <section id="profile" class="page" hidden>
+    <form id="profileForm" class="narrow box">
+      <h2 id="hello">My Profile</h2>
+      <label>Institution <select name="university" required></select></label>
+      <label>WhatsApp number <input name="whatsapp" inputmode="tel" placeholder="260971234567" required></label>
+      <p class="small">Everyone can see your WhatsApp number.</p>
+      <button class="cta">Save details</button>
+    </form>
+    <h2 style="margin-top:32px">My Listings</h2>
+    <div id="mine" class="grid"></div>
+  </section>
 </main>
+
+<nav>
+  <button data-go="home"><b>⌂</b>Home</button>
+  <button data-go="services"><b>✦</b>Services</button>
+  <button data-go="sell" class="sell"><b>+</b>Sell</button>
+  <button data-go="profile"><b>☺</b>Profile</button>
+</nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -65,17 +125,21 @@ const db = supabase.createClient(
   "sb_publishable_r3u8pM8ZmFfm0i6rDmhX7w_WTV1uRQP"
 );
 const $ = id => document.getElementById(id);
+const UNIS = ["University of Zambia", "Copperbelt University", "Lusaka Apex Medical University", "University of Lusaka", "Mulungushi University", "Other"];
+const CATS = ["Food", "Fashion", "Electronics", "Books", "Dorm Gear", "Other"];
 let user = null, profile = null, items = [], reviews = [], editing = null;
+let type = "products", category = "All", signup = true;
 
-// Text is always added with textContent, so nobody can inject code
-function el(tag, text, cls) {
+// Text is always added as text, never as HTML, so nobody can inject code
+function el(tag, cls, ...children) {
   const e = document.createElement(tag);
-  if (text) e.textContent = text;
   if (cls) e.className = cls;
+  e.append(...children.filter(c => c !== null && c !== undefined && c !== ""));
   return e;
 }
-function button(text, onClick) {
-  const b = el("button", text, "plain");
+function button(text, onClick, cls) {
+  const b = el("button", cls || "pill", text);
+  b.type = "button";
   b.onclick = onClick;
   return b;
 }
@@ -83,105 +147,181 @@ function check(result) {
   if (result.error) { alert(result.error.message); throw result.error; }
   return result.data;
 }
+function options(select, list, first) {
+  select.replaceChildren(new Option(first, ""), ...list.map(v => new Option(v, v)));
+}
+function pick(select, value) {
+  if (value && ![...select.options].some(o => o.value === value)) select.add(new Option(value, value));
+  select.value = value || "";
+}
+
+function show(page) {
+  for (const s of document.querySelectorAll(".page")) s.hidden = s.id !== page;
+  markNav(page === "home" && type === "services" ? "services" : page);
+  window.scrollTo(0, 0);
+}
+function markNav(name) {
+  for (const b of document.querySelectorAll("nav button")) b.classList.toggle("on", b.dataset.go === name);
+}
 
 async function refresh() {
   const { data } = await db.auth.getSession();
   user = data.session ? data.session.user : null;
   profile = null;
   if (user) {
-    const name = user.email.split("@")[0];
     profile = check(await db.from("profiles").select().eq("id", user.id).maybeSingle());
-    if (!profile) profile = check(await db.from("profiles").insert({ id: user.id, username: name }).select().single());
+    if (!profile) profile = check(await db.from("profiles").insert({ id: user.id, username: user.email.split("@")[0] }).select().single());
+    $("hello").textContent = profile.username;
+    pick($("profileForm").university, profile.university);
+    $("profileForm").whatsapp.value = profile.whatsapp || "";
   }
   items = check(await db.from("listings").select("*, profiles(username, university, whatsapp)").order("created_at", { ascending: false }));
   reviews = check(await db.from("reviews").select("*, reviewer:profiles!reviews_reviewer_id_fkey(username)"));
-
-  $("who").textContent = profile ? "Hi, " + profile.username : "";
   $("loginBtn").hidden = !!user;
-  for (const id of ["sellBtn", "profileBtn", "logoutBtn"]) $(id).hidden = !user;
-  if (profile) {
-    $("profileForm").university.value = profile.university || "";
-    $("profileForm").whatsapp.value = profile.whatsapp || "";
-  }
+  $("logoutBtn").hidden = !user;
   draw();
 }
 
-function draw() {
-  const q = $("search").value.toLowerCase();
-  $("listings").replaceChildren();
-  const shown = items.filter(i => (i.title + " " + i.description + " " + i.profiles.university).toLowerCase().includes(q));
-  if (!shown.length) $("listings").append(el("p", "No listings yet."));
+function rating(sellerId) {
+  const r = reviews.filter(x => x.seller_id === sellerId);
+  return r.length ? "★ " + (r.reduce((s, x) => s + x.rating, 0) / r.length).toFixed(1) + " (" + r.length + ")" : "No reviews yet";
+}
+const avatar = name => el("span", "avatar", name[0]);
 
-  for (const item of shown) {
-    const card = el("div", "", "card");
-    if (item.photo_url) {
-      const img = el("img");
-      img.src = item.photo_url;
-      img.alt = item.title;
-      card.append(img);
-    }
-    const theirs = reviews.filter(r => r.seller_id === item.seller_id);
-    const average = theirs.length ? (theirs.reduce((s, r) => s + r.rating, 0) / theirs.length).toFixed(1) + " ★ (" + theirs.length + ")" : "No reviews yet";
-    card.append(
-      el("h3", item.title),
-      el("strong", "K" + item.price),
-      el("p", item.description),
-      el("small", item.profiles.username + " · " + (item.profiles.university || "") + " · " + average)
-    );
-
-    const row = el("div", "", "row");
-    if (user && user.id === item.seller_id) {
-      row.append(button("Edit", () => startEdit(item)), button("Delete", () => remove(item)));
-    } else {
-      if (item.profiles.whatsapp) {
-        const a = el("a", "Message seller", "wa");
-        a.href = "https://wa.me/" + item.profiles.whatsapp + "?text=" + encodeURIComponent("Hi, is \"" + item.title + "\" still available?");
-        a.target = "_blank";
-        a.rel = "noopener";
-        row.append(a);
-      }
-      if (user) row.append(button("Review seller", () => review(item.seller_id)), button("Report", () => report({ listing_id: item.id })));
-    }
-    card.append(row);
-
-    if (theirs.length) {
-      const box = el("details");
-      box.append(el("summary", "Seller reviews"));
-      for (const r of theirs) {
-        const p = el("p", r.rating + " ★ " + r.reviewer.username + ": " + (r.comment || ""));
-        if (user && user.id !== r.reviewer_id) p.append(" ", button("Report", () => report({ review_id: r.id })));
-        box.append(p);
-      }
-      card.append(box);
-    }
-    $("listings").append(card);
+function card(item) {
+  const pic = el("div", "pic");
+  if (item.photo_url) {
+    const img = el("img");
+    img.src = item.photo_url;
+    img.alt = item.title;
+    pic.append(img);
+  } else pic.append("No photo");
+  if (profile && profile.university && item.profiles.university) {
+    const same = profile.university === item.profiles.university;
+    pic.append(el("span", same ? "badge same" : "badge", same ? "SAME CAMPUS" : "CROSS-CAMPUS"));
   }
+  pic.append(el("span", "price", item.price + " ZMW"));
+  pic.onclick = () => openItem(item);
+
+  const title = el("h3", "", item.title);
+  title.onclick = pic.onclick;
+  const info = el("div", "info",
+    el("span", "tag", item.category || "Other"),
+    el("span", "small", item.profiles.university || ""),
+    title,
+    el("div", "who", avatar(item.profiles.username), item.profiles.username, el("span", "small", rating(item.seller_id))));
+  if (user && user.id === item.seller_id) {
+    info.append(el("div", "row", button("Edit", () => startEdit(item)), button("Delete", () => remove(item))));
+  }
+  return el("div", "card", pic, info);
 }
 
+function draw() {
+  $("toggle").replaceChildren(...["products", "services"].map(t =>
+    button(t === "products" ? "Products" : "Services", () => { type = t; category = "All"; show("home"); draw(); }, t === type ? "on" : "")));
+  $("chips").hidden = type === "services";
+  $("chips").replaceChildren(...["All", ...CATS].map(c =>
+    button(c, () => { category = c; draw(); }, c === category ? "on" : "")));
+
+  const q = $("search").value.toLowerCase();
+  const shown = items.filter(i =>
+    (i.category === "Services") === (type === "services") &&
+    (category === "All" || (i.category || "Other") === category) &&
+    [i.title, i.description, i.profiles.university].join(" ").toLowerCase().includes(q));
+  $("listings").replaceChildren(...shown.map(card));
+  if (!shown.length) $("listings").append(el("p", "small", "No listings yet."));
+
+  const mine = items.filter(i => user && i.seller_id === user.id);
+  $("mine").replaceChildren(...mine.map(card));
+  if (!mine.length) $("mine").append(el("p", "small", "You haven't listed anything yet."));
+}
+
+function openItem(item) {
+  const box = $("detail");
+  const theirs = reviews.filter(r => r.seller_id === item.seller_id);
+  const own = user && user.id === item.seller_id;
+  box.replaceChildren(el("div", "row", button("← Back", () => show("home"))));
+  if (item.photo_url) {
+    const img = el("img", "hero");
+    img.src = item.photo_url;
+    img.alt = item.title;
+    box.append(el("div", "row", img));
+  }
+  box.append(
+    el("div", "row", el("span", "tag", item.category || "Other")),
+    el("h1", "", item.title),
+    el("div", "big", item.price + " ZMW"),
+    el("div", "seller", avatar(item.profiles.username),
+      el("div", "", el("strong", "", item.profiles.username), el("div", "small", (item.profiles.university || "") + " · " + rating(item.seller_id)))),
+    el("h2", "", "Description"),
+    el("p", "desc", item.description || "No description."));
+
+  if (!own && item.profiles.whatsapp) {
+    const a = el("a", "cta", "Chat Seller on WhatsApp");
+    a.href = "https://wa.me/" + item.profiles.whatsapp + "?text=" + encodeURIComponent("Hi, is \"" + item.title + "\" still available?");
+    a.target = "_blank";
+    a.rel = "noopener";
+    box.append(a);
+  }
+  if (own) box.append(el("div", "row", button("Edit", () => startEdit(item)), button("Delete", () => remove(item))));
+  else box.append(el("div", "row",
+    button("Review seller", () => user ? review(item) : openAuth(false)),
+    button("Report listing", () => user ? report({ listing_id: item.id }) : openAuth(false))));
+
+  if (theirs.length) box.append(el("h2", "row", "Seller reviews"));
+  for (const r of theirs) {
+    const p = el("p", "box", "★".repeat(r.rating) + " " + r.reviewer.username + ": " + (r.comment || ""));
+    if (user && user.id !== r.reviewer_id) p.append(" ", button("Report", () => report({ review_id: r.id })));
+    box.append(p);
+  }
+  show("detail");
+}
+
+function openAuth(create) {
+  signup = create;
+  $("authTitle").textContent = create ? "Create Account" : "Welcome back";
+  $("authGo").textContent = create ? "Join the Community →" : "Log in →";
+  $("swapText").textContent = create ? "Already have an account?" : "New here?";
+  $("swap").textContent = create ? "Log in" : "Create account";
+  $("uniField").hidden = !create;
+  $("authForm").university.required = create;
+  show("auth");
+}
+
+function openSell() {
+  if (!user) return openAuth(true);
+  if (!profile.whatsapp) { show("profile"); alert("Add your institution and WhatsApp number first."); return; }
+  editing = null;
+  $("listingForm").reset();
+  $("sellTitle").textContent = "Basic Details";
+  show("sell");
+}
 function startEdit(item) {
   editing = item;
-  const f = $("listingForm");
-  f.elements.title.value = item.title;
-  f.elements.description.value = item.description || "";
+  const f = $("listingForm").elements;
+  $("listingForm").reset();
+  f.title.value = item.title;
+  f.description.value = item.description || "";
   f.price.value = item.price;
-  f.hidden = false;
-  f.scrollIntoView();
+  pick(f.category, item.category || "Other");
+  $("sellTitle").textContent = "Edit Listing";
+  show("sell");
 }
 
 async function remove(item) {
   if (!confirm("Delete this listing?")) return;
   check(await db.from("listings").delete().eq("id", item.id));
-  refresh();
+  await refresh();
+  show("profile");
 }
-
-async function review(sellerId) {
-  const rating = Number(prompt("Stars, 1 to 5"));
-  if (![1, 2, 3, 4, 5].includes(rating)) return;
+async function review(item) {
+  const stars = Number(prompt("Stars, 1 to 5"));
+  if (![1, 2, 3, 4, 5].includes(stars)) return;
   const comment = prompt("Short comment") || "";
-  check(await db.from("reviews").upsert({ seller_id: sellerId, reviewer_id: user.id, rating, comment }, { onConflict: "seller_id,reviewer_id" }));
-  refresh();
+  check(await db.from("reviews").upsert({ seller_id: item.seller_id, reviewer_id: user.id, rating: stars, comment }, { onConflict: "seller_id,reviewer_id" }));
+  await refresh();
+  openItem(item);
 }
-
 async function report(target) {
   const reason = prompt("What is wrong?");
   if (!reason) return;
@@ -189,48 +329,59 @@ async function report(target) {
   alert("Thanks, report sent.");
 }
 
-$("loginBtn").onclick = () => $("authForm").hidden = !$("authForm").hidden;
-$("profileBtn").onclick = () => $("profileForm").hidden = !$("profileForm").hidden;
-$("sellBtn").onclick = () => {
-  if (!profile.whatsapp) { $("profileForm").hidden = false; alert("Add your university and WhatsApp number first."); return; }
-  editing = null;
-  $("listingForm").reset();
-  $("listingForm").hidden = false;
+options($("authForm").university, UNIS, "Select your University");
+options($("profileForm").university, UNIS, "Select your University");
+options($("listingForm").category, [...CATS, "Services"], "Select category");
+
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => {
+  const go = b.dataset.go;
+  if (go === "home" || go === "services") { type = go === "home" ? "products" : "services"; category = "All"; show("home"); draw(); }
+  else if (go === "sell") openSell();
+  else if (user) show("profile");
+  else openAuth(false);
 };
+$("loginBtn").onclick = () => openAuth(false);
+$("swap").onclick = () => openAuth(!signup);
 $("logoutBtn").onclick = async () => { await db.auth.signOut(); location.reload(); };
 $("search").oninput = draw;
 
 $("authForm").onsubmit = async e => {
   e.preventDefault();
-  const f = e.target;
+  const f = e.target.elements;
   // Supabase wants an email, so one is made from the username and the site address.
   const login = { email: f.username.value.toLowerCase() + "@" + location.hostname, password: f.password.value };
-  check(e.submitter.value === "signup" ? await db.auth.signUp(login) : await db.auth.signInWithPassword(login));
-  f.reset();
-  f.hidden = true;
-  refresh();
+  const uni = f.university.value;
+  check(signup ? await db.auth.signUp(login) : await db.auth.signInWithPassword(login));
+  await refresh();
+  if (signup && user) {
+    check(await db.from("profiles").update({ university: uni }).eq("id", user.id));
+    await refresh();
+  }
+  e.target.reset();
+  show("home");
 };
 
 $("profileForm").onsubmit = async e => {
   e.preventDefault();
-  const f = e.target;
+  const f = e.target.elements;
   let number = f.whatsapp.value.replace(/\D/g, "");
   if (number.startsWith("0")) number = "260" + number.slice(1); // Zambian local format
-  check(await db.from("profiles").update({ university: f.university.value.trim(), whatsapp: number }).eq("id", user.id));
-  f.hidden = true;
-  refresh();
+  check(await db.from("profiles").update({ university: f.university.value, whatsapp: number }).eq("id", user.id));
+  await refresh();
+  alert("Saved.");
 };
 
 $("listingForm").onsubmit = async e => {
   e.preventDefault();
-  const f = e.target;
+  const f = e.target.elements;
   const send = e.submitter;
   send.disabled = true;
   try {
     const row = {
-      title: f.elements.title.value.trim(),
-      description: f.elements.description.value.trim(),
-      price: f.price.value
+      title: f.title.value.trim(),
+      description: f.description.value.trim(),
+      price: f.price.value,
+      category: f.category.value
     };
     const file = f.photo.files[0];
     if (file) {
@@ -242,14 +393,17 @@ $("listingForm").onsubmit = async e => {
       ? await db.from("listings").update(row).eq("id", editing.id)
       : await db.from("listings").insert(row));
     editing = null;
-    f.reset();
-    f.hidden = true;
     await refresh();
+    type = row.category === "Services" ? "services" : "products";
+    category = "All";
+    draw();
+    show("home");
   } finally {
     send.disabled = false;
   }
 };
 
+show("home");
 refresh();
 </script>
 </body>
