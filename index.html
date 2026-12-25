@@ -30,6 +30,9 @@
   .chips .on{background:var(--navy);color:#fff;font-weight:700}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:32px;margin-top:24px}
   .card{background:#fff;border-radius:32px;overflow:hidden;box-shadow:0 20px 40px -16px #1e3a8a1f}
+  .pic.service .badge{font-size:12px}
+  .pic.service .price{font-size:18px}
+  .pic.hero{width:100%;border-radius:40px;cursor:default}
   .pic{position:relative;height:256px;background:var(--field);display:grid;place-items:center;color:#737780;cursor:pointer}
   .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .badge{position:absolute;top:16px;left:16px;padding:4px 12px;border-radius:99px;background:#e1e3e4e6;color:var(--text);font-size:12px;font-weight:700;letter-spacing:.6px}
@@ -47,6 +50,8 @@
   .stock{font-size:13px;font-weight:700;color:var(--dgreen);margin:0 0 12px}
   .stock.out{color:#b3261e}
   .who.tap{cursor:pointer;width:max-content;max-width:100%}
+  .pic.service{height:150px;font-size:64px;background:linear-gradient(135deg,#d5e3ff,#d8ffe5)}
+  .when{font-size:13px;font-weight:600;color:var(--blue);margin:0 0 12px}
   .tag{display:inline-block;padding:2px 8px;border-radius:16px;background:#d5e3ff;color:var(--blue);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-right:8px}
   .small{font-size:12px;color:var(--muted)}
   .who{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
@@ -101,10 +106,17 @@
   <section id="sell" class="page narrow" hidden>
     <form id="listingForm">
       <h1 id="sellTitle">Basic Details</h1>
-      <label>Photo <input name="photo" type="file" accept="image/*"></label>
+      <label><span id="photoLabel">Photo</span> <input name="photo" type="file" accept="image/*"></label>
       <label>Listing title <input name="title" placeholder="What are you selling?" required></label>
       <label>Category <select name="category" required></select></label>
       <label>Price (ZMW) <input name="price" type="number" min="0" step="0.01" placeholder="0.00" required></label>
+      <div id="serviceFields" hidden>
+        <label>Type of service <select name="service_type"></select></label>
+        <label>How you charge <select name="price_type">
+          <option value="">Fixed price</option><option value="from">Starting from</option><option value="hour">Per hour</option><option value="item">Per item</option>
+        </select></label>
+        <label>When are you available? <input name="availability" maxlength="80" placeholder="e.g. Weekdays after 4pm"></label>
+      </div>
       <label id="stockField">How many do you have? <input name="stock" type="number" min="0" step="1" value="1" required></label>
       <label>Description <textarea name="description" rows="4" placeholder="Tell potential buyers more about the item..."></textarea></label>
       <button class="cta">Post listing →</button>
@@ -154,6 +166,7 @@ const UNIS = {
   "Central Province": ["Mulungushi University", "Kwame Nkrumah University"],
   "Southern Province": ["Rusangu University"]
 };
+const SERVICES = { "Tutoring": "📚", "Hair & Beauty": "💇", "Laundry": "🧺", "Printing": "🖨️", "Tech Repair": "🔧", "Photography": "📷", "Food & Catering": "🍲", "Design & Writing": "🎨", "Other": "✨" };
 const CATS = ["Food", "Fashion", "Electronics", "Books", "Dorm Gear", "Other"];
 let user = null, profile = null, items = [], reviews = [], sales = [], editing = null;
 let type = "products", category = "All", signup = true;
@@ -231,6 +244,12 @@ const avatar = name => el("span", "avatar", name[0]);
 
 const isService = item => item.category === "Services";
 const soldOut = item => !isService(item) && item.stock === 0;
+const serviceType = item => SERVICES[item.service_type] ? item.service_type : "Other";
+function priceText(item) {
+  if (!isService(item)) return item.price + " ZMW";
+  if (item.price_type === "from") return "From K" + item.price;
+  return "K" + item.price + (item.price_type === "hour" ? " / hour" : item.price_type === "item" ? " / item" : "");
+}
 function stockLine(item) {
   if (isService(item)) return null;
   return el("p", soldOut(item) ? "stock out" : "stock", soldOut(item) ? "Sold out" : item.stock + " left");
@@ -249,22 +268,26 @@ function card(item) {
     img.src = item.photo_url;
     img.alt = item.title;
     pic.append(img);
+  } else if (isService(item)) {
+    pic.classList.add("service");
+    pic.append(SERVICES[serviceType(item)]);
   } else pic.append("No photo");
   if (profile && profile.university && item.profiles.university) {
     const same = profile.university === item.profiles.university;
     pic.append(el("span", same ? "badge same" : "badge", same ? "SAME CAMPUS" : "CROSS-CAMPUS"));
   }
-  pic.append(el("span", "price", item.price + " ZMW"));
+  pic.append(el("span", "price", priceText(item)));
   pic.onclick = () => openItem(item);
 
   const title = el("h3", "", item.title);
   title.onclick = pic.onclick;
   const info = el("div", "info",
-    el("span", "tag", item.category || "Other"),
+    el("span", "tag", isService(item) ? serviceType(item) : item.category || "Other"),
     el("span", "small", item.profiles.university || ""),
     title,
     item.description ? el("p", "blurb", item.description) : null,
     stockLine(item),
+    isService(item) && item.availability ? el("p", "when", "🕒 " + item.availability) : null,
     el("div", "who tap", avatar(item.profiles.username), item.profiles.username, el("span", "small", stars(itemReviews(item.id)))));
   info.lastChild.onclick = () => openSeller(item.seller_id, item.profiles);
   if (user && user.id === item.seller_id) {
@@ -276,18 +299,17 @@ function card(item) {
 function draw() {
   $("toggle").replaceChildren(...["products", "services"].map(t =>
     button(t === "products" ? "Products" : "Services", () => { type = t; category = "All"; show("home"); draw(); }, t === type ? "on" : "")));
-  $("chips").hidden = type === "services";
-  $("chips").replaceChildren(...["All", ...CATS].map(c =>
+  $("chips").replaceChildren(...["All", ...(type === "services" ? Object.keys(SERVICES) : CATS)].map(c =>
     button(c, () => { category = c; draw(); }, c === category ? "on" : "")));
 
   const q = $("search").value.toLowerCase();
   const shown = items.filter(i =>
     (i.category === "Services") === (type === "services") &&
-    (category === "All" || (i.category || "Other") === category) &&
-    [i.title, i.description, i.profiles.university].join(" ").toLowerCase().includes(q));
+    (category === "All" || (type === "services" ? serviceType(i) : i.category || "Other") === category) &&
+    [i.title, i.description, i.profiles.university, i.service_type].join(" ").toLowerCase().includes(q));
   shown.sort((a, b) => soldOut(a) - soldOut(b));
   $("listings").replaceChildren(...shown.map(card));
-  if (!shown.length) $("listings").append(el("p", "small", "No listings yet."));
+  if (!shown.length) $("listings").append(el("p", "small", type === "services" ? "No services here yet. Tap Sell and choose Services to offer yours." : "No listings yet."));
 
   const mine = items.filter(i => user && i.seller_id === user.id);
   $("mine").replaceChildren(...mine.map(card));
@@ -365,10 +387,12 @@ function openItem(item) {
     img.alt = item.title;
     box.append(el("div", "row", img));
   }
+  else if (isService(item)) box.append(el("div", "row", el("div", "pic service hero", SERVICES[serviceType(item)])));
   box.append(
-    el("div", "row", el("span", "tag", item.category || "Other")),
+    el("div", "row", el("span", "tag", isService(item) ? serviceType(item) : item.category || "Other")),
     el("h1", "", item.title),
-    el("div", "big", item.price + " ZMW"),
+    el("div", "big", priceText(item)),
+    isService(item) && item.availability ? el("p", "when", "🕒 " + item.availability) : "",
     stockLine(item) || "",
     el("div", "seller", avatar(item.profiles.username),
       el("div", "", el("strong", "", item.profiles.username), el("div", "small", (item.profiles.university || "") + " · " + rating(item.seller_id)), el("strong", "small", "View seller profile →"))),
@@ -379,19 +403,19 @@ function openItem(item) {
   sellerBox.onclick = () => openSeller(item.seller_id, item.profiles);
 
   if (!own && !soldOut(item) && item.profiles.whatsapp) {
-    const a = el("a", "cta", "Chat Seller on WhatsApp");
-    a.href = "https://wa.me/" + item.profiles.whatsapp + "?text=" + encodeURIComponent("Hi, is \"" + item.title + "\" still available?");
+    const a = el("a", "cta", isService(item) ? "Book on WhatsApp" : "Chat Seller on WhatsApp");
+    a.href = "https://wa.me/" + item.profiles.whatsapp + "?text=" + encodeURIComponent(isService(item) ? "Hi, I'd like to book \"" + item.title + "\"." : "Hi, is \"" + item.title + "\" still available?");
     a.target = "_blank";
     a.rel = "noopener";
     box.append(a);
   }
   if (own) box.append(ownButtons(item));
   else box.append(el("div", "row",
-    button("Review this item", () => user ? review(item) : openAuth(false)),
+    button(isService(item) ? "Review this service" : "Review this item", () => user ? review(item) : openAuth(false)),
     button("Report listing", () => user ? report({ listing_id: item.id }) : openAuth(false))));
 
-  box.append(el("h2", "head", "Reviews of this item"), ...theirs.map(r => reviewBox(r)));
-  if (!theirs.length) box.append(el("p", "small", "No reviews for this item yet."));
+  box.append(el("h2", "head", isService(item) ? "Reviews of this service" : "Reviews of this item"), ...theirs.map(r => reviewBox(r)));
+  if (!theirs.length) box.append(el("p", "small", "No reviews yet."));
   show("detail");
 }
 
@@ -449,6 +473,9 @@ function startEdit(item) {
   f.price.value = item.price;
   f.stock.value = item.stock;
   pick(f.category, item.category || "Other");
+  f.service_type.value = serviceType(item);
+  f.price_type.value = item.price_type || "";
+  f.availability.value = item.availability || "";
   toggleStock();
   $("sellTitle").textContent = "Edit Listing";
   show("sell");
@@ -456,7 +483,10 @@ function startEdit(item) {
 
 // Services don't run out, so they have no quantity
 function toggleStock() {
-  $("stockField").hidden = $("listingForm").elements.category.value === "Services";
+  const service = $("listingForm").elements.category.value === "Services";
+  $("stockField").hidden = service;
+  $("serviceFields").hidden = !service;
+  $("photoLabel").textContent = service ? "Photo (optional)" : "Photo";
 }
 async function remove(item) {
   if (!confirm("Delete this listing?")) return;
@@ -481,6 +511,7 @@ async function report(target) {
 
 uniOptions($("authForm").university);
 uniOptions($("profileForm").university);
+$("listingForm").elements.service_type.replaceChildren(...Object.keys(SERVICES).map(v => new Option(SERVICES[v] + " " + v, v)));
 options($("listingForm").category, [...CATS, "Services"], "Select category");
 
 $("listingForm").elements.category.onchange = toggleStock;
@@ -534,7 +565,10 @@ $("listingForm").onsubmit = async e => {
       description: f.description.value.trim(),
       price: f.price.value,
       category: f.category.value,
-      stock: f.category.value === "Services" ? 1 : Number(f.stock.value)
+      stock: f.category.value === "Services" ? 1 : Number(f.stock.value),
+      service_type: f.category.value === "Services" ? f.service_type.value : null,
+      price_type: f.category.value === "Services" ? f.price_type.value : null,
+      availability: f.category.value === "Services" ? f.availability.value.trim() : null
     };
     const file = f.photo.files[0];
     if (file) {
