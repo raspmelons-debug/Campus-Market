@@ -44,6 +44,8 @@
   summary{cursor:pointer;font-weight:700;color:var(--navy)}
   .head{margin-top:32px}
   .line{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border-radius:24px;padding:16px 20px;margin-top:12px;overflow-wrap:anywhere}
+  .stock{font-size:13px;font-weight:700;color:var(--dgreen);margin:0 0 12px}
+  .stock.out{color:#b3261e}
   .tag{display:inline-block;padding:2px 8px;border-radius:16px;background:#d5e3ff;color:var(--blue);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-right:8px}
   .small{font-size:12px;color:var(--muted)}
   .who{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600}
@@ -100,6 +102,7 @@
       <label>Listing title <input name="title" placeholder="What are you selling?" required></label>
       <label>Category <select name="category" required></select></label>
       <label>Price (ZMW) <input name="price" type="number" min="0" step="0.01" placeholder="0.00" required></label>
+      <label id="stockField">How many do you have? <input name="stock" type="number" min="0" step="1" value="1" required></label>
       <label>Description <textarea name="description" rows="4" placeholder="Tell potential buyers more about the item..."></textarea></label>
       <button class="cta">Post listing →</button>
     </form>
@@ -222,6 +225,19 @@ function rating(sellerId) {
 }
 const avatar = name => el("span", "avatar", name[0]);
 
+const isService = item => item.category === "Services";
+const soldOut = item => !isService(item) && item.stock === 0;
+function stockLine(item) {
+  if (isService(item)) return null;
+  return el("p", soldOut(item) ? "stock out" : "stock", soldOut(item) ? "Sold out" : item.stock + " left");
+}
+function ownButtons(item) {
+  return el("div", "row",
+    soldOut(item) ? null : button("Mark as sold", () => markSold(item)),
+    isService(item) ? null : button("Restock", () => restock(item)),
+    button("Edit", () => startEdit(item)), button("Delete", () => remove(item)));
+}
+
 function card(item) {
   const pic = el("div", "pic");
   if (item.photo_url) {
@@ -244,9 +260,10 @@ function card(item) {
     el("span", "small", item.profiles.university || ""),
     title,
     item.description ? el("p", "blurb", item.description) : null,
+    stockLine(item),
     el("div", "who", avatar(item.profiles.username), item.profiles.username, el("span", "small", rating(item.seller_id))));
   if (user && user.id === item.seller_id) {
-    info.append(el("div", "row", button("Mark as sold", () => markSold(item)), button("Edit", () => startEdit(item)), button("Delete", () => remove(item))));
+    info.append(ownButtons(item));
   }
   return el("div", "card", pic, info);
 }
@@ -259,17 +276,18 @@ function draw() {
     button(c, () => { category = c; draw(); }, c === category ? "on" : "")));
 
   const q = $("search").value.toLowerCase();
-  const shown = items.filter(i => !i.sold &&
+  const shown = items.filter(i =>
     (i.category === "Services") === (type === "services") &&
     (category === "All" || (i.category || "Other") === category) &&
     [i.title, i.description, i.profiles.university].join(" ").toLowerCase().includes(q));
+  shown.sort((a, b) => soldOut(a) - soldOut(b));
   $("listings").replaceChildren(...shown.map(card));
   if (!shown.length) $("listings").append(el("p", "small", "No listings yet."));
 
-  const mine = items.filter(i => user && i.seller_id === user.id && !i.sold);
+  const mine = items.filter(i => user && i.seller_id === user.id);
   $("mine").replaceChildren(...mine.map(card));
   if (!mine.length) $("mine").append(el("p", "small", "Nothing listed right now."));
-  if (profile) dashboard(mine.length);
+  if (profile) dashboard(mine.filter(i => !soldOut(i)).length);
 }
 
 function dashboard(active) {
@@ -278,10 +296,10 @@ function dashboard(active) {
   const earned = sold.reduce((sum, s) => sum + Number(s.amount), 0);
   $("meBox").replaceChildren(avatar(profile.username), el("div", "", el("h2", "", profile.username),
     el("div", "small", (profile.university || "Add your institution") + " · " + rating(user.id))));
-  $("stats").replaceChildren(...[[active, "Active listings"], [sold.length, "Sales"], ["K" + earned.toLocaleString(), "Earned"]]
+  $("stats").replaceChildren(...[[active, "Active listings"], [sold.reduce((sum, s) => sum + s.quantity, 0), "Items sold"], ["K" + earned.toLocaleString(), "Earned"]]
     .map(([value, label]) => el("div", "", el("b", "", String(value)), label)));
   const line = (sale, who, action) => el("div", "line",
-    el("div", "", el("strong", "", sale.title), el("div", "small", who + " · " + new Date(sale.created_at).toLocaleDateString("en-GB"))),
+    el("div", "", el("strong", "", sale.title + (sale.quantity > 1 ? " × " + sale.quantity : "")), el("div", "small", who + " · " + new Date(sale.created_at).toLocaleDateString("en-GB"))),
     el("div", "", el("strong", "", "K" + sale.amount), action));
   $("sales").replaceChildren(...sold.map(s => line(s, s.buyer ? "Sold to " + s.buyer.username : "Buyer not recorded", el("div", "", button("Undo", () => undoSale(s))))));
   if (!sold.length) $("sales").append(el("p", "small", "No sales yet. Press \"Mark as sold\" on a listing."));
@@ -289,8 +307,26 @@ function dashboard(active) {
   if (!bought.length) $("bought").append(el("p", "small", "No purchases yet. They appear when a seller records your username."));
 }
 
+function askCount(message, start, min, max) {
+  const answer = prompt(message, start);
+  if (answer === null) return null;
+  const n = Number(answer);
+  if (answer.trim() === "" || !Number.isInteger(n) || n < min || n > max) { alert("Enter a whole number from " + min + " to " + max + "."); return null; }
+  return n;
+}
+async function restock(item) {
+  const stock = askCount("How many do you have now?", item.stock || 1, 0, 100000);
+  if (stock === null) return;
+  check(await db.from("listings").update({ stock }).eq("id", item.id));
+  await refresh();
+  show("profile");
+}
+
 async function markSold(item) {
-  const amount = prompt("Sold for how much (ZMW)?", item.price);
+  let quantity = 1;
+  if (!isService(item) && item.stock > 1) quantity = askCount("How many did you sell? You have " + item.stock + ".", 1, 1, item.stock);
+  if (quantity === null) return;
+  const amount = prompt("Total money received (ZMW)?", item.price * quantity);
   if (amount === null) return;
   if (amount.trim() === "" || !(Number(amount) >= 0)) return alert("Enter a number, like 500.");
   const name = prompt("Buyer's Campus Market username (optional)");
@@ -302,16 +338,14 @@ async function markSold(item) {
     if (found.id === user.id) return alert("You can't be your own buyer.");
     buyer_id = found.id;
   }
-  check(await db.from("sales").insert({ listing_id: item.id, buyer_id, title: item.title, amount: Number(amount) }));
-  // A service can be sold again, so only products leave the market
-  if (item.category !== "Services") check(await db.from("listings").update({ sold: true }).eq("id", item.id));
+  // The database takes the quantity off the stock
+  check(await db.from("sales").insert({ listing_id: item.id, buyer_id, title: item.title, amount: Number(amount), quantity }));
   await refresh();
   show("profile");
 }
 async function undoSale(sale) {
   if (!confirm("Remove this sale?")) return;
   check(await db.from("sales").delete().eq("id", sale.id));
-  if (sale.listing_id) check(await db.from("listings").update({ sold: false }).eq("id", sale.listing_id));
   await refresh();
 }
 
@@ -330,19 +364,20 @@ function openItem(item) {
     el("div", "row", el("span", "tag", item.category || "Other")),
     el("h1", "", item.title),
     el("div", "big", item.price + " ZMW"),
+    stockLine(item) || "",
     el("div", "seller", avatar(item.profiles.username),
       el("div", "", el("strong", "", item.profiles.username), el("div", "small", (item.profiles.university || "") + " · " + rating(item.seller_id)))),
     el("h2", "", "Description"),
     el("p", "desc", item.description || "No description."));
 
-  if (!own && item.profiles.whatsapp) {
+  if (!own && !soldOut(item) && item.profiles.whatsapp) {
     const a = el("a", "cta", "Chat Seller on WhatsApp");
     a.href = "https://wa.me/" + item.profiles.whatsapp + "?text=" + encodeURIComponent("Hi, is \"" + item.title + "\" still available?");
     a.target = "_blank";
     a.rel = "noopener";
     box.append(a);
   }
-  if (own) box.append(el("div", "row", button("Mark as sold", () => markSold(item)), button("Edit", () => startEdit(item)), button("Delete", () => remove(item))));
+  if (own) box.append(ownButtons(item));
   else box.append(el("div", "row",
     button("Review seller", () => user ? review(item) : openAuth(false)),
     button("Report listing", () => user ? report({ listing_id: item.id }) : openAuth(false))));
@@ -373,6 +408,7 @@ function openSell() {
   editing = null;
   $("listingForm").reset();
   $("sellTitle").textContent = "Basic Details";
+  toggleStock();
   show("sell");
 }
 function startEdit(item) {
@@ -382,11 +418,17 @@ function startEdit(item) {
   f.title.value = item.title;
   f.description.value = item.description || "";
   f.price.value = item.price;
+  f.stock.value = item.stock;
   pick(f.category, item.category || "Other");
+  toggleStock();
   $("sellTitle").textContent = "Edit Listing";
   show("sell");
 }
 
+// Services don't run out, so they have no quantity
+function toggleStock() {
+  $("stockField").hidden = $("listingForm").elements.category.value === "Services";
+}
 async function remove(item) {
   if (!confirm("Delete this listing?")) return;
   check(await db.from("listings").delete().eq("id", item.id));
@@ -412,6 +454,7 @@ uniOptions($("authForm").university);
 uniOptions($("profileForm").university);
 options($("listingForm").category, [...CATS, "Services"], "Select category");
 
+$("listingForm").elements.category.onchange = toggleStock;
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => {
   const go = b.dataset.go;
   if (go === "search") { show("home"); markNav("search"); $("search").focus(); }
@@ -461,7 +504,8 @@ $("listingForm").onsubmit = async e => {
       title: f.title.value.trim(),
       description: f.description.value.trim(),
       price: f.price.value,
-      category: f.category.value
+      category: f.category.value,
+      stock: f.category.value === "Services" ? 1 : Number(f.stock.value)
     };
     const file = f.photo.files[0];
     if (file) {
