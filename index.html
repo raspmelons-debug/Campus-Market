@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Campus Market</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   :root{--navy:#001e40;--blue:#036;--bg:#f8f9fa;--field:#e7e8e9;--soft:#f3f4f5;--text:#191c1d;--muted:#43474f;--green:#6bfe9c;--dgreen:#00743a}
@@ -14,7 +16,10 @@
   button,input,select,textarea{font:inherit;color:inherit}
   button{border:0;cursor:pointer;background:none}
   header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;height:72px;padding:0 24px;background:#fff}
-  .brand{font-size:24px;font-weight:800;letter-spacing:-1px}
+  .brand{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:800;letter-spacing:-1px;white-space:nowrap}
+  .brand svg{flex:none;width:35px;height:32px}
+  header .pill{flex:none}
+  @media(max-width:400px){header{padding:0 16px}.brand{gap:8px;font-size:21px}.brand svg{width:31px;height:28px}}
   main{max-width:1100px;margin:auto;padding:24px 24px 130px}
   .narrow{max-width:448px;margin:auto}
   input,select,textarea{width:100%;border:0;background:var(--field);border-radius:32px;padding:16px 24px}
@@ -74,7 +79,7 @@
 </head>
 <body>
 <header>
-  <span class="brand">Campus Market</span>
+  <span class="brand"><svg viewBox="18 28 164 150" aria-hidden="true"><path fill="#001e40" d="M18 44Q18 28 33 34L100 68V126L62 107V164Q62 178 49 172L27 161Q18 157 18 147Z"/><path fill="#12b85f" d="M182 44Q182 28 167 34L100 68V126L138 107V164Q138 178 151 172L173 161Q182 157 182 147Z"/></svg>Campus Market</span>
   <button id="loginBtn" class="pill">Log in</button>
   <button id="logoutBtn" class="pill" hidden>Log out</button>
 </header>
