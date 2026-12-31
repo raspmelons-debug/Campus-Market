@@ -43,6 +43,20 @@
   .badge{position:absolute;top:16px;left:16px;padding:4px 12px;border-radius:99px;background:#e1e3e4e6;color:var(--text);font-size:12px;font-weight:700;letter-spacing:.6px}
   .badge.same{background:#6bfe9ce6;color:var(--dgreen)}
   .price{position:absolute;right:16px;bottom:16px;padding:6px 16px;border-radius:99px;background:#001e40cc;color:#fff;font-weight:700}
+  .pic.sold>:not(.price,.badge,.heart,.soldmark){filter:grayscale(1);opacity:.55}
+  .soldmark{position:absolute;left:16px;bottom:16px;padding:6px 16px;border-radius:99px;background:#b3261e;color:#fff;font-weight:700;letter-spacing:1px}
+  .row>.soldmark{position:static}
+  .heart{position:absolute;z-index:1;top:10px;right:10px;width:44px;height:44px;padding:0;border-radius:50%;background:#fffffff2;color:var(--navy);font-size:24px;line-height:44px;text-align:center}
+  .heart.on{color:#b3261e}
+  .filters{margin-top:16px}
+  .filters .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+  .filters input,.filters select{padding:12px 18px}
+  .starpick{border:0;padding:0;margin:16px 0 0;display:flex;gap:4px}
+  .starpick label{margin:0;position:relative;cursor:pointer}
+  .starpick span{margin:0;font-size:40px;line-height:48px;width:48px;text-align:center;color:#c3c6d1}
+  .starpick .on span{color:#e09600}
+  .starpick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .starpick input:focus-visible+span{outline:3px solid var(--blue);border-radius:12px}
   .info{padding:24px}
   .info h3{font-size:20px;margin:12px 0;cursor:pointer;color:var(--text);overflow-wrap:anywhere}
   .blurb{margin:0 0 12px;font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -116,6 +130,19 @@
     <input id="search" type="search" placeholder="Search for textbooks, food, services...">
     <div id="toggle" class="toggle"></div>
     <div id="chips" class="chips"></div>
+    <details id="filters" class="filters">
+      <summary id="filterTitle">Filters</summary>
+      <form id="filterForm">
+        <div class="fields">
+          <label>Lowest price <input name="min" type="number" min="0" step="any" inputmode="decimal" placeholder="K0"></label>
+          <label>Highest price <input name="max" type="number" min="0" step="any" inputmode="decimal" placeholder="Any"></label>
+          <label>Campus <select name="campus"></select></label>
+          <label>Hall or area <select name="hall"></select></label>
+        </div>
+        <div class="row"><button type="button" id="clearFilters" class="pill">Clear filters</button></div>
+      </form>
+    </details>
+    <p id="count" class="small" role="status"></p>
     <div id="listings" class="grid"></div>
   </section>
 
@@ -162,6 +189,9 @@
         </select></label>
         <label>When are you available? <input name="availability" maxlength="80" placeholder="e.g. Weekdays after 4pm"></label>
       </div>
+      <label>Hall or area on campus (optional) <input name="hall" maxlength="60" list="halls" placeholder="Where buyers can find you"></label>
+      <datalist id="halls"></datalist>
+      <p class="small">Everyone can see this. Use a meeting place, and leave out your room number.</p>
       <label id="stockField">How many do you have? <input name="stock" type="number" min="0" step="1" value="1" required></label>
       <label>Description <textarea name="description" rows="4" placeholder="Tell potential buyers more about the item..."></textarea></label>
       <button class="cta">Post listing →</button>
@@ -182,6 +212,9 @@
         <button class="cta">Save details</button>
       </form>
     </details>
+    <h2 class="head">Saved Items</h2>
+    <p class="small">Only you can see what you save.</p>
+    <div id="saved" class="grid"></div>
     <h2 class="head">My Listings</h2>
     <div id="mine" class="grid"></div>
     <h2 class="head">My Sales</h2>
@@ -201,6 +234,18 @@
     <p class="small">The person you report isn't told who reported them.</p>
     <button class="cta">Send report</button>
     <div class="row"><button type="button" id="reportCancel" class="pill">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="rateBox" aria-labelledby="rateTitle">
+  <form id="rateForm">
+    <h2 id="rateTitle">Rate this seller</h2>
+    <p id="rateAbout" class="small"></p>
+    <fieldset class="starpick" aria-label="Stars"></fieldset>
+    <label>Your review (optional) <textarea name="comment" rows="3" maxlength="500" placeholder="Was it as described? Was the seller easy to deal with?"></textarea></label>
+    <p class="small">Your username and review are public.</p>
+    <button class="cta">Post rating</button>
+    <div class="row"><button type="button" id="rateCancel" class="pill">Cancel</button></div>
   </form>
 </dialog>
 
@@ -232,6 +277,7 @@ const CATS = ["Food", "Fashion", "Electronics", "Books", "Dorm Gear", "Other"];
 const REASONS = ["Scam or fraud", "Not allowed or illegal", "Fake or misleading", "Stolen item", "Rude or offensive", "Wrong category or spam", "Something else"];
 let user = null, profile = null, items = [], reviews = [], sales = [], editing = null;
 let loaded = false, offline = false;
+let saved = new Set(), rated = null;
 let settings = {}, reporting = null, checkTimer = null;
 let type = "products", category = "All", signup = true;
 
@@ -306,6 +352,7 @@ async function refresh() {
   reviews = said.data;
   loaded = true;
   sales = user ? check(await db.from("sales").select("*, seller:profiles!sales_seller_id_fkey(username), buyer:profiles!sales_buyer_id_fkey(username)").order("created_at", { ascending: false })) : [];
+  saved = new Set(user ? ((await db.from("saved_items").select("listing_id")).data || []).map(s => s.listing_id) : []);
   $("loginBtn").hidden = !!user;
   $("logoutBtn").hidden = !user;
   draw();
@@ -330,6 +377,42 @@ function stockLine(item) {
   if (isService(item)) return null;
   return el("p", soldOut(item) ? "stock out" : "stock", soldOut(item) ? "Sold out" : item.stock + " left");
 }
+const soldMark = item => soldOut(item) ? el("span", "soldmark", "SOLD") : null;
+
+function paintHeart(b, item) {
+  const on = saved.has(item.id);
+  b.textContent = on ? "♥" : "♡";
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", on);
+}
+function heart(item) {
+  if (user && user.id === item.seller_id) return null;
+  const b = button("", e => { e.stopPropagation(); toggleSaved(item); }, "heart");
+  b.dataset.save = item.id;
+  b.setAttribute("aria-label", "Save " + item.title);
+  paintHeart(b, item);
+  return b;
+}
+async function toggleSaved(item) {
+  if (!user) return openAuth(false);
+  const buttons = () => document.querySelectorAll('[data-save="' + item.id + '"]');
+  for (const b of buttons()) b.disabled = true;
+  const on = saved.has(item.id);
+  const { error } = on
+    ? await db.from("saved_items").delete().eq("listing_id", item.id).eq("user_id", user.id)
+    : await db.from("saved_items").insert({ listing_id: item.id });
+  // 23505: it was already saved on another device
+  if (!error || error.code === "23505") on ? saved.delete(item.id) : saved.add(item.id);
+  else alert("Couldn't update your saved items. Please try again.");
+  drawSaved();
+  for (const b of buttons()) { b.disabled = false; paintHeart(b, item); }
+}
+function drawSaved() {
+  const list = items.filter(i => saved.has(i.id));
+  $("saved").replaceChildren(...list.map(card));
+  if (!list.length) $("saved").append(el("p", "small", "Nothing saved yet. Tap the heart on a listing to keep it here."));
+}
+
 function ownButtons(item) {
   return el("div", "row",
     soldOut(item) ? null : button("Mark as sold", () => markSold(item)),
@@ -382,24 +465,49 @@ function card(item) {
     const same = profile.university === item.profiles.university;
     pic.append(el("span", same ? "badge same" : "badge", same ? "SAME CAMPUS" : "CROSS-CAMPUS"));
   }
-  pic.append(el("span", "price", priceText(item)));
+  pic.classList.toggle("sold", soldOut(item));
+  pic.append(...[soldMark(item), heart(item), el("span", "price", priceText(item))].filter(Boolean));
   pic.onclick = () => openItem(item);
 
   const title = el("h3", "", item.title);
   title.onclick = pic.onclick;
   const info = el("div", "info",
     el("span", "tag", isService(item) ? serviceType(item) : item.category || "Other"),
-    el("span", "small", item.profiles.university || ""),
+    el("span", "small", place(item)),
     title,
     item.description ? el("p", "blurb", item.description) : null,
     stockLine(item),
     isService(item) && item.availability ? el("p", "when", "🕒 " + item.availability) : null,
-    el("div", "who tap", avatar(item.profiles.username), item.profiles.username, el("span", "small", stars(itemReviews(item.id)))));
+    el("div", "who tap", avatar(item.profiles.username), item.profiles.username, el("span", "small", rating(item.seller_id))));
   info.lastChild.onclick = () => openSeller(item.seller_id, item.profiles);
   if (user && user.id === item.seller_id) {
     info.append(ownButtons(item));
   }
   return el("div", "card", pic, info);
+}
+
+const place = item => [item.hall, item.profiles.university].filter(Boolean).join(", ");
+const same = (a, b) => (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+// Each name once, whatever its capitals
+function names(list) {
+  return list.filter((n, i) => n && list.findIndex(m => same(m, n)) === i).sort((a, b) => a.localeCompare(b));
+}
+function filtered(list) {
+  const f = $("filterForm").elements;
+  const campus = f.campus.value;
+  options(f.campus, names([...list.map(i => i.profiles.university), campus]), "All campuses");
+  f.campus.value = campus;
+  const here = list.filter(i => !campus || same(i.profiles.university, campus));
+  const halls = names(here.map(i => i.hall));
+  const hall = halls.find(h => same(h, f.hall.value)) || "";
+  options(f.hall, halls, halls.length ? "All halls and areas" : "None listed yet");
+  f.hall.value = hall;
+  const used = [f.min.value, f.max.value, campus, hall].filter(Boolean).length;
+  $("filterTitle").textContent = used ? "Filters (" + used + " on)" : "Filters";
+  $("clearFilters").hidden = !used;
+  return here.filter(i => (!hall || same(i.hall, hall)) &&
+    (!f.min.value || Number(i.price) >= Number(f.min.value)) &&
+    (!f.max.value || Number(i.price) <= Number(f.max.value)));
 }
 
 function draw() {
@@ -409,16 +517,21 @@ function draw() {
     button(c, () => { category = c; draw(); }, c === category ? "on" : "")));
 
   const q = $("search").value.toLowerCase();
-  const shown = items.filter(i =>
-    (i.category === "Services") === (type === "services") &&
+  const ofType = items.filter(i => isService(i) === (type === "services"));
+  const shown = filtered(ofType).filter(i =>
     (category === "All" || (type === "services" ? serviceType(i) : i.category || "Other") === category) &&
-    [i.title, i.description, i.profiles.university, i.service_type].join(" ").toLowerCase().includes(q));
+    [i.title, i.description, i.profiles.university, i.hall, i.service_type].join(" ").toLowerCase().includes(q));
   shown.sort((a, b) => soldOut(a) - soldOut(b));
   $("listings").replaceChildren(...shown.map(card));
   if (!loaded) $("listings").replaceChildren(el("div", "",
     el("p", "small", offline ? "Can't reach Campus Market's server. Try mobile data or another Wi-Fi, then tap Try again." : "Loading listings…"),
     offline ? button("Try again", () => { offline = false; draw(); refresh(); }) : ""));
+  else if (!shown.length && ofType.length) $("listings").append(el("p", "small", "Nothing matches. Try another word, category or filter."));
   else if (!shown.length) $("listings").append(el("p", "small", type === "services" ? "No services here yet. Tap Sell and choose Services to offer yours." : "No listings yet."));
+
+  $("count").textContent = loaded && shown.length ? shown.length + (shown.length === 1 ? " listing" : " listings") : "";
+  $("halls").replaceChildren(...names(items.map(i => i.hall)).map(h => new Option(h, h)));
+  drawSaved();
 
   const mine = items.filter(i => user && i.seller_id === user.id);
   $("mine").replaceChildren(...mine.map(card));
@@ -502,7 +615,9 @@ function openItem(item) {
   box.append(
     el("div", "row", el("span", "tag", isService(item) ? serviceType(item) : item.category || "Other")),
     el("h1", "", item.title),
+    soldOut(item) ? el("div", "row", soldMark(item)) : "",
     el("div", "big", priceText(item)),
+    item.hall ? el("p", "when", "📍 " + item.hall) : "",
     isService(item) && item.availability ? el("p", "when", "🕒 " + item.availability) : "",
     stockLine(item) || "",
     el("div", "seller", avatar(item.profiles.username),
@@ -521,13 +636,24 @@ function openItem(item) {
     box.append(a);
   }
   if (own) box.append(ownButtons(item));
-  else box.append(el("div", "row",
-    button(isService(item) ? "Review this service" : "Review this item", () => user ? review(item) : openAuth(false)),
+  else box.append(el("div", "row", detailSave(item),
+    button("Rate this seller", () => user ? review(item) : openAuth(false)),
     button("Report listing", () => user ? report({ listing_id: item.id }) : openAuth(false))));
 
   box.append(el("h2", "head", isService(item) ? "Reviews of this service" : "Reviews of this item"), ...theirs.map(r => reviewBox(r)));
   if (!theirs.length) box.append(el("p", "small", "No reviews yet."));
   show("detail");
+}
+
+// On the listing page the heart is a labelled button
+function detailSave(item) {
+  const b = button("", async () => { await toggleSaved(item); paint(); });
+  const paint = () => {
+    b.textContent = saved.has(item.id) ? "♥ Saved" : "♡ Save for later";
+    b.setAttribute("aria-pressed", saved.has(item.id));
+  };
+  paint();
+  return b;
 }
 
 function reviewBox(r, title) {
@@ -587,6 +713,7 @@ function startEdit(item) {
   f.description.value = item.description || "";
   f.price.value = item.price;
   f.stock.value = item.stock;
+  f.hall.value = item.hall || "";
   pick(f.category, item.category || "Other");
   f.service_type.value = serviceType(item);
   f.price_type.value = item.price_type || "";
@@ -667,15 +794,42 @@ async function remove(item) {
   await refresh();
   show("profile");
 }
-async function review(item) {
+function review(item) {
   if (needsNumber()) return openConfirm();
-  const stars = Number(prompt("Stars, 1 to 5"));
-  if (![1, 2, 3, 4, 5].includes(stars)) return;
-  const comment = prompt("Short comment") || "";
-  check(await db.from("reviews").upsert({ listing_id: item.id, seller_id: item.seller_id, reviewer_id: user.id, rating: stars, comment }, { onConflict: "listing_id,reviewer_id" }));
-  await refresh();
-  openItem(item);
+  rated = item;
+  const mine = itemReviews(item.id).find(r => r.reviewer_id === user.id);
+  const f = $("rateForm");
+  f.reset();
+  $("rateAbout").textContent = item.profiles.username + " · " + item.title;
+  f.comment.value = mine ? mine.comment || "" : "";
+  if (mine) f.stars.value = mine.rating;
+  paintStars();
+  $("rateBox").showModal();
 }
+function paintStars() {
+  const n = Number($("rateForm").stars.value);
+  document.querySelectorAll(".starpick label").forEach((l, i) => l.classList.toggle("on", i < n));
+}
+document.querySelector(".starpick").append(...[1, 2, 3, 4, 5].map(n => {
+  const input = el("input");
+  Object.assign(input, { type: "radio", name: "stars", value: n, required: true, onchange: paintStars });
+  input.setAttribute("aria-label", n + (n === 1 ? " star" : " stars"));
+  return el("label", "", input, el("span", "", "★"));
+}));
+$("rateCancel").onclick = () => $("rateBox").close();
+$("rateForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, item = rated, send = e.submitter;
+  send.disabled = true;
+  try {
+    check(await db.from("reviews").upsert({ listing_id: item.id, seller_id: item.seller_id, reviewer_id: user.id, rating: Number(f.stars.value), comment: f.comment.value.trim() }, { onConflict: "listing_id,reviewer_id" }));
+    $("rateBox").close();
+    await refresh();
+    openItem(items.find(i => i.id === item.id) || item);
+  } finally {
+    send.disabled = false;
+  }
+};
 function report(target) {
   reporting = target;
   $("reportForm").reset();
@@ -742,6 +896,9 @@ $("loginBtn").onclick = () => openAuth(false);
 $("swap").onclick = () => openAuth(!signup);
 $("logoutBtn").onclick = async () => { await db.auth.signOut(); location.reload(); };
 $("search").oninput = draw;
+$("filterForm").oninput = draw;
+$("filterForm").onsubmit = e => e.preventDefault();
+$("clearFilters").onclick = () => { $("filterForm").reset(); $("filterForm").campus.value = ""; $("filterForm").hall.value = ""; draw(); };
 
 $("authForm").onsubmit = async e => {
   e.preventDefault();
@@ -784,6 +941,7 @@ $("listingForm").onsubmit = async e => {
       description: f.description.value.trim(),
       price: f.price.value,
       category: f.category.value,
+      hall: f.hall.value.trim() || null,
       stock: f.category.value === "Services" ? 1 : Number(f.stock.value),
       service_type: f.category.value === "Services" ? f.service_type.value : null,
       price_type: f.category.value === "Services" ? f.price_type.value : null,
