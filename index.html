@@ -57,6 +57,20 @@
   .starpick .on span{color:#e09600}
   .starpick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
   .starpick input:focus-visible+span{outline:3px solid var(--blue);border-radius:12px}
+  .bar{flex:none;display:flex;gap:8px}
+  .brand{min-width:0;overflow:hidden}
+  @media(max-width:400px){.bar{gap:6px}.bar .pill{padding:8px 13px}}
+  .bubbles{display:flex;flex-direction:column;gap:8px;margin:16px 0}
+  .bubble{align-self:flex-start;max-width:85%;padding:10px 16px;border-radius:20px 20px 20px 6px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+  .bubble.me{align-self:flex-end;border-radius:20px 20px 6px 20px;background:var(--navy);color:#fff}
+  .bubble .small{display:block;white-space:normal}
+  .bubble.me .small{color:#d5e3ff}
+  .bubble button{font-size:12px;text-decoration:underline;padding:6px 0 0 8px}
+  .chatline{width:100%;text-align:left}
+  .chatline>div{flex:1;min-width:0}
+  .chatline .last{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .new{flex:none;padding:2px 10px;border-radius:99px;background:var(--dgreen);color:#fff;font-size:12px;font-weight:700}
+  .cta.second{margin-top:12px;background:#fff;color:var(--navy);box-shadow:inset 0 0 0 2px var(--navy)}
   .info{padding:24px}
   .info h3{font-size:20px;margin:12px 0;cursor:pointer;color:var(--text);overflow-wrap:anywhere}
   .blurb{margin:0 0 12px;font-size:14px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -121,8 +135,11 @@
 <body>
 <header>
   <span class="brand"><svg viewBox="18 28 164 150" aria-hidden="true"><path fill="#001e40" d="M18 44Q18 28 33 34L100 68V126L62 107V164Q62 178 49 172L27 161Q18 157 18 147Z"/><path fill="#12b85f" d="M182 44Q182 28 167 34L100 68V126L138 107V164Q138 178 151 172L173 161Q182 157 182 147Z"/></svg>Campus Market</span>
-  <button id="loginBtn" class="pill">Log in</button>
-  <button id="logoutBtn" class="pill" hidden>Log out</button>
+  <div class="bar">
+    <button id="chatsBtn" class="pill" aria-label="Chats" hidden>💬</button>
+    <button id="loginBtn" class="pill">Log in</button>
+    <button id="logoutBtn" class="pill" hidden>Log out</button>
+  </div>
 </header>
 
 <main>
@@ -149,6 +166,24 @@
   <section id="detail" class="page narrow" hidden></section>
 
   <section id="seller" class="page" hidden></section>
+
+  <section id="chats" class="page narrow" hidden>
+    <h1>Chats</h1>
+    <p class="small">New messages show here when you open Campus Market. We don't send phone alerts yet.</p>
+    <div id="chatList"></div>
+  </section>
+
+  <section id="chat" class="page narrow" hidden>
+    <div class="row"><button type="button" id="chatBack" class="pill">← Chats</button></div>
+    <h1 id="chatName" class="head"></h1>
+    <div id="chatTools" class="row"></div>
+    <p class="small">Campus Market takes no payments. Meet in a busy public place, and check the item before you pay.</p>
+    <div id="bubbles" class="bubbles" role="log"></div>
+    <form id="chatForm">
+      <label>Your message <textarea name="body" rows="2" maxlength="1000" required></textarea></label>
+      <button class="cta">Send</button>
+    </form>
+  </section>
 
   <section id="auth" class="page narrow" hidden>
     <form id="authForm">
@@ -277,6 +312,7 @@ const CATS = ["Food", "Fashion", "Electronics", "Books", "Dorm Gear", "Other"];
 const REASONS = ["Scam or fraud", "Not allowed or illegal", "Fake or misleading", "Stolen item", "Rude or offensive", "Wrong category or spam", "Something else"];
 let user = null, profile = null, items = [], reviews = [], sales = [], editing = null;
 let loaded = false, offline = false;
+let messages = new Map(), blocked = new Set(), chatWith = null, chatItem = null;
 let saved = new Set(), rated = null;
 let settings = {}, reporting = null, checkTimer = null;
 let type = "products", category = "All", signup = true;
@@ -353,6 +389,11 @@ async function refresh() {
   loaded = true;
   sales = user ? check(await db.from("sales").select("*, seller:profiles!sales_seller_id_fkey(username), buyer:profiles!sales_buyer_id_fkey(username)").order("created_at", { ascending: false })) : [];
   saved = new Set(user ? ((await db.from("saved_items").select("listing_id")).data || []).map(s => s.listing_id) : []);
+  if (user) {
+    blocked = new Set(((await db.from("blocks").select("blocked_id")).data || []).map(b => b.blocked_id));
+    await loadMessages();
+  }
+  $("chatsBtn").hidden = !user;
   $("loginBtn").hidden = !!user;
   $("logoutBtn").hidden = !user;
   draw();
@@ -635,6 +676,7 @@ function openItem(item) {
     a.rel = "noopener";
     box.append(a);
   }
+  if (!own && !soldOut(item)) box.append(button("Message in the app", () => user ? openChat({ id: item.seller_id, ...item.profiles }, item) : openAuth(false), "cta second"));
   if (own) box.append(ownButtons(item));
   else box.append(el("div", "row", detailSave(item),
     button("Rate this seller", () => user ? review(item) : openAuth(false)),
@@ -833,7 +875,7 @@ $("rateForm").onsubmit = async e => {
 function report(target) {
   reporting = target;
   $("reportForm").reset();
-  $("reportTitle").textContent = target.review_id ? "Report this review" : "Report this listing";
+  $("reportTitle").textContent = target.message_id ? "Report this message" : target.review_id ? "Report this review" : "Report this listing";
   $("reportBox").showModal();
 }
 $("reportCancel").onclick = () => $("reportBox").close();
@@ -847,6 +889,112 @@ $("reportForm").onsubmit = async e => {
   $("reportBox").close();
   alert(error ? "You already reported this. We have your report." : "Thanks, report sent.");
 };
+
+// Chat. The database only ever returns messages this person sent or received.
+const otherId = m => m.sender_id === user.id ? m.recipient_id : m.sender_id;
+const otherPerson = m => ({ id: otherId(m), ...(m.sender_id === user.id ? m.recipient : m.sender) });
+const unread = m => m.recipient_id === user.id && !m.read_at;
+async function loadMessages() {
+  let ask = db.from("messages").select("*, sender:profiles!messages_sender_id_fkey(username, whatsapp), recipient:profiles!messages_recipient_id_fkey(username, whatsapp)").order("id", { ascending: false }).limit(500);
+  // Look back a little, in case two messages were saved at the same moment
+  if (messages.size) ask = ask.gt("id", Math.max(...messages.keys()) - 20);
+  const { data } = await ask;
+  let changed = false;
+  for (const m of data || []) {
+    if (!messages.has(m.id)) changed = true;
+    messages.set(m.id, m);
+  }
+  drawChats();
+  if (changed && !$("chat").hidden) drawChat();
+}
+function drawChats() {
+  const talks = new Map();
+  for (const m of [...messages.values()].sort((a, b) => b.id - a.id)) {
+    const talk = talks.get(otherId(m)) || { last: m, count: 0 };
+    if (unread(m) && !blocked.has(otherId(m))) talk.count++;
+    talks.set(otherId(m), talk);
+  }
+  const total = [...talks.values()].reduce((sum, t) => sum + t.count, 0);
+  $("chatsBtn").textContent = total ? "💬 " + total : "💬";
+  $("chatsBtn").setAttribute("aria-label", total ? "Chats, " + total + " new" : "Chats");
+  $("chatList").replaceChildren(...[...talks.values()].map(({ last, count }) => {
+    const person = otherPerson(last);
+    const b = button("", () => openChat(person), "line chatline");
+    b.append(avatar(person.username), el("div", "", el("strong", "", person.username),
+      el("div", "small last", blocked.has(person.id) ? "Blocked" : (last.sender_id === user.id ? "You: " : "") + last.body)),
+      count ? el("span", "new", count + " new") : "");
+    return b;
+  }));
+  if (!talks.size) $("chatList").append(el("p", "small", "No chats yet. Open a listing and tap Message in the app."));
+}
+function openChat(person, item) {
+  if (needsNumber()) return openConfirm();
+  if (!chatWith || chatWith.id !== person.id) $("chatForm").reset();
+  chatWith = person;
+  chatItem = item || null;
+  if (item && !$("chatForm").body.value) $("chatForm").body.value = "Hi, is \"" + item.title + "\" still available?";
+  show("chat");
+  drawChat();
+}
+function drawChat() {
+  const stopped = blocked.has(chatWith.id);
+  $("chatName").textContent = chatWith.username;
+  const wa = chatWith.whatsapp ? el("a", "pill", "WhatsApp") : "";
+  if (wa) { wa.href = "https://wa.me/" + chatWith.whatsapp; wa.target = "_blank"; wa.rel = "noopener"; wa.style.textDecoration = "none"; }
+  $("chatTools").replaceChildren(wa, button(stopped ? "Unblock" : "Block", toggleBlock));
+  $("chatForm").hidden = stopped;
+  let topic = null;
+  const list = [...messages.values()].filter(m => otherId(m) === chatWith.id).sort((a, b) => a.id - b.id);
+  $("bubbles").replaceChildren(...list.map(m => {
+    const mine = m.sender_id === user.id, about = m.about && m.about !== topic ? m.about : null;
+    topic = m.about || topic;
+    return el("div", mine ? "bubble me" : "bubble", about ? el("span", "small", "About: " + about) : null, m.body,
+      el("span", "small", new Date(m.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+        mine ? null : button("Report", () => report({ message_id: m.id }), "link")));
+  }));
+  if (!list.length) $("bubbles").append(el("p", "small", "No messages yet."));
+  $("chatForm").scrollIntoView({ block: "center" });
+  markRead(list.filter(unread));
+}
+async function markRead(list) {
+  if (!list.length || document.hidden) return;
+  const read_at = new Date().toISOString();
+  const { error } = await db.from("messages").update({ read_at }).in("id", list.map(m => m.id));
+  if (error) return;
+  for (const m of list) m.read_at = read_at;
+  drawChats();
+}
+async function toggleBlock() {
+  const id = chatWith.id, on = blocked.has(id);
+  if (!on && !confirm("Block " + chatWith.username + "? You won't be able to message each other here. They can still see your listings and WhatsApp number.")) return;
+  check(on ? await db.from("blocks").delete().eq("blocked_id", id).eq("blocker_id", user.id) : await db.from("blocks").insert({ blocked_id: id }));
+  on ? blocked.delete(id) : blocked.add(id);
+  drawChats();
+  drawChat();
+}
+$("chatsBtn").onclick = $("chatBack").onclick = () => { show("chats"); loadMessages(); };
+$("chatForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, send = e.submitter, to = chatWith.id, item = chatItem;
+  const body = f.body.value.trim();
+  if (!body) return;
+  send.disabled = true;
+  try {
+    check(await db.from("messages").insert({ recipient_id: to, listing_id: item ? item.id : null, body }));
+    if (chatWith.id === to) { f.reset(); chatItem = null; }
+    await loadMessages();
+  } finally {
+    send.disabled = false;
+  }
+};
+// Look for new messages often in an open chat, and now and then elsewhere
+let looks = 0;
+setInterval(() => {
+  if (user && !document.hidden && (!$("chat").hidden || ++looks % 6 === 0)) loadMessages();
+}, 5000);
+document.addEventListener("visibilitychange", () => {
+  if (user && !document.hidden) loadMessages().then(() => { if (!$("chat").hidden) drawChat(); });
+});
 
 // Confirming a number: the person sends us a code on WhatsApp, so we see which number it came from
 const needsNumber = () => settings.required && !profile.phone_verified;
