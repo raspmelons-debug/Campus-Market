@@ -344,7 +344,7 @@ async function refresh() {
       ? [profile.phone_verified ? "✓ Number confirmed" : "", button(profile.phone_verified ? "Change number" : "Confirm on WhatsApp", openConfirm)]
       : []));
   }
-  const found = await db.from("listings").select("*, profiles(username, university, whatsapp)").order("created_at", { ascending: false });
+  const found = await db.from("listings").select("*, profiles!listings_seller_id_fkey(username, university, whatsapp)").order("created_at", { ascending: false });
   const said = await db.from("reviews").select("*, reviewer:profiles!reviews_reviewer_id_fkey(username)");
   offline = !!(found.error || said.error);
   if (offline) return draw();
